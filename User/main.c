@@ -1,90 +1,114 @@
-/**
-  ******************************************************************************
-  * @file    main.c
-  * @brief   “∞ª÷∏ƒœ’ﬂ(STM32F103VET6) ◊€∫œ µ—È
-  *
-  *   π¶ƒ‹£∫
-  *     1. ∑‰√˘∆˜ø…“‘œÏ£∫BEEP(PA8) ∏ﬂµÁ∆ΩœÏ£¨µÕµÁ∆ΩÕ£
-  *     2. RGB »˝…´µ∆“¿¥Œ¡¡£∫∫Ï -> ¬Ã -> ¿∂ -> ∞◊£¨◊Ó∫ÛÕ£‘⁄∞◊…´
-  *     3. KEY1(PA0)  «–ªª∑‰√˘∆˜ œÏ/Õ££®∞¥“ª¥Œø™£¨‘Ÿ∞¥“ª¥Œπÿ£©
-  *        KEY2(PC13) «–ªª LED   ¡¡/√£®πÿ ±»´√£¨‘Ÿø™ ±÷ÿ–¬“¿¥Œ¡¡≤¢Õ£‘⁄∞◊…´£©
-  *
-  *   ”≤º˛“¿æ›£∫“∞ª_÷∏ƒœ’ﬂ‘≠¿ÌÕº_2020-05-06.pdf
-  *     BEEP  PA8                 ∏ﬂµÁ∆ΩœÏ
-  *     LED_R PB5(TIM3_CH2,470R) π≤—Ùº´£¨µÕµÁ∆Ω¡¡
-  *     LED_G PB0(TIM3_CH3,330R) π≤—Ùº´£¨µÕµÁ∆Ω¡¡
-  *     LED_B PB1(TIM3_CH4,100R) π≤—Ùº´£¨µÕµÁ∆Ω¡¡
-  *     KEY1  PA0 / KEY2 PC13     Õ‚≤ø 4.7K œ¬¿≠£¨∞¥œ¬Ω” 3V3 -> ∏ﬂµÁ∆Ω
-  *
-  *    µœ÷Àµ√˜£∫SysTick Ã·π© 1ms  ±ª˘£¨÷˜—≠ª∑Œ™∑«◊Ë»˚◊¥Ã¨ª˙£¨
-  *   ∞¥º¸‘⁄»Œ∫Œ ±øÃ∂ºƒ‹±ªœÏ”¶£¨≤ªª·±ª—” ±∫Ø ˝ø®◊°°£
-  ******************************************************************************
-  */
 #include "stm32f10x.h"
-#include "bsp_systick.h"
-#include "bsp_beep.h"
-#include "bsp_key.h"
-#include "bsp_led.h"
+#include "delay.h"
+#include "beep.h"
+#include "led.h"
+#include "key.h"
 
-#define LED_STEP_MS   600        /* √ø÷÷—’…´Õ£¡Ù ±º‰(ms)£¨ø…◊‘––µ˜’˚ */
+// È¢úËâ≤Áä∂ÊÄÅÊûö‰∏æ
+typedef enum { COLOR_RED = 0, COLOR_GREEN, COLOR_BLUE, COLOR_WHITE } ColorState_t;
+
+// SOS Â∫èÂàóË°®Ôºö{ÊòØÂê¶Âìç(1Âìç0ÂÅú), ÊåÅÁª≠Êó∂Èó¥(ms)}
+typedef struct {
+    uint8_t beep_on;
+    uint16_t duration;
+} MorseStep_t;
+
+// SOSÂ∫èÂàóÔºöÁü≠(100) Áü≠(100) Áü≠(100) | Èïø(300) Èïø(300) Èïø(300) | Áü≠(100) Áü≠(100) Áü≠(100) + ÈïøÂÅúÈ°ø(1000)
+const MorseStep_t sos_seq[] = {
+    {1, 100}, {0, 100}, {1, 100}, {0, 100}, {1, 100}, {0, 300}, // S
+    {1, 300}, {0, 100}, {1, 300}, {0, 100}, {1, 300}, {0, 300}, // O
+    {1, 100}, {0, 100}, {1, 100}, {0, 100}, {1, 100}, {0, 1000} // S + Èó¥Èöî
+};
+#define SOS_STEPS (sizeof(sos_seq) / sizeof(MorseStep_t))
 
 int main(void)
 {
-    uint32_t now;
-    uint8_t  event;
-    uint8_t  beep_enable = 0;   /* ∑‰√˘∆˜ø™πÿ£¨ƒ¨»œ≤ªœÏ */
-    uint8_t  led_enable  = 1;   /* LED ø™πÿ£¨ƒ¨»œ¡¡ */
-    uint8_t  led_step    = 1;   /* 1∫Ï 2¬Ã 3¿∂ 4∞◊£¨4 Œ™÷’µ„ */
-    uint32_t step_ms;           /* Ω¯»Îµ±«∞—’…´µƒ ±øÃ */
-
-    /*  ±ª˘”ÎÕ‚…Ë≥ı ºªØ */
-    SysTick_Init();
-    LED_GPIO_Config();
-    BEEP_GPIO_Config();
-    KEY_GPIO_Config();
-
-    BEEP(0);
-    LED_ColorStep(led_step);
-    step_ms = SysTick_GetTick();
-
+    // 1. ÂàùÂßãÂåñÁ°¨‰ª∂
+    Delay_Init();
+    BEEP_Init();
+    LED_Init();
+    KEY_Init();
+    
+    // 2. Á≥ªÁªüÂèòÈáèÔºà‰∏äÁîµÈªòËÆ§ÂÖ≥Èó≠ËúÇÈ∏£Âô®ÂíåÁÅØÔºâ
+    uint8_t beep_enable = 0;     
+    uint8_t led_enable = 0;      
+    ColorState_t current_color = COLOR_RED; 
+    
+    uint8_t step_index = 0;           // SOS Ê≠•È™§Á¥¢Âºï
+    uint32_t step_start_tick = 0;     // ÂΩìÂâçÊ≠•È™§ÁöÑÂºÄÂßãÊó∂Èó¥Êà≥
+    
     while (1)
     {
-        now   = SysTick_GetTick();
-        event = KEY_Scan(now);
-
-        /* KEY1£∫«–ªª∑‰√˘∆˜ «∑ÒœÏ */
-        if (event & KEY1_EVENT)
+        // ---------------- 1. ÊåâÈîÆÂ§ÑÁêÜ ----------------
+        uint8_t key = KEY_Scan();
+        
+        if (key == 1) // K1: ÊéßÂà∂ÁÅØ
+        {
+            led_enable = !led_enable; 
+            if (led_enable) 
+            {
+                switch (current_color) {
+                    case COLOR_RED:   LED_Red();   break;
+                    case COLOR_GREEN: LED_Green(); break;
+                    case COLOR_BLUE:  LED_Blue();  break;
+                    case COLOR_WHITE: LED_White(); break;
+                }
+            } 
+            else LED_Off();
+        }
+        else if (key == 2) // K2: ÊéßÂà∂ËúÇÈ∏£Âô®
         {
             beep_enable = !beep_enable;
-            BEEP(beep_enable);
-        }
-
-        /* KEY2£∫«–ªª LED  «∑Ò¡¡ */
-        if (event & KEY2_EVENT)
-        {
-            led_enable = !led_enable;
-            if (led_enable)
+            if (!beep_enable) 
             {
-                led_step = 1;               /* ÷ÿ–¬—› æ ∫Ï->¬Ã->¿∂->∞◊ */
-                LED_ColorStep(led_step);
-                step_ms = now;
+                BEEP_Off();                   // Á´ãÂç≥ÂÖ≥ÂÅú
+                step_index = 0;               // ÈáçÁΩÆSOSÂ∫èÂàó
+                step_start_tick = Get_Tick(); // ËÆ∞ÂΩïÂ§ç‰ΩçÊó∂Èó¥
             }
-            else
+            else 
             {
-                led_step = 0;
-                LED_RGB(0, 0, 0);          /* »´√ */
+                step_start_tick = Get_Tick(); // ÂºÄÂêØÊó∂ÈáçÁΩÆËÆ°Êó∂ÔºåÈò≤Ê≠¢Á´ãÂàªË∑≥Âèò
             }
         }
-
-        /* »˝…´“¿¥Œµ„¡¡£¨µΩ∞◊…´(≤Ω÷Ë4)∫ÛÕ£÷π«–ªª */
-        if (led_enable && (led_step > 0) && (led_step < 4) &&
-            ((uint32_t)(now - step_ms) >= LED_STEP_MS))
+        
+        // ---------------- 2. ÈùûÈòªÂ°û SOS Áä∂ÊÄÅÊú∫ ----------------
+        // Ê≥®ÊÑèÔºö‰∏ÄÂÆöË¶ÅÊîæÂú®‰∏ªÂæ™ÁéØÈ¢ëÁπÅÊâßË°å
+        if (beep_enable)
         {
-            led_step++;
-            step_ms = now;
-            LED_ColorStep(led_step);
+            // Ê£ÄÊü•ÂΩìÂâçÊ≠•È™§ÊòØÂê¶Âà∞‰∫ÜËÆæÂÆöÁöÑÊó∂Èó¥
+            if ((Get_Tick() - step_start_tick) >= sos_seq[step_index].duration)
+            {
+                step_start_tick = Get_Tick(); // ËÆ∞ÂΩïÊñ∞Ê≠•È™§ÂºÄÂßã
+                step_index++;                 // ÂàáÊç¢Ê≠•È™§
+                
+                // ‰∏ÄËΩÆ SOS Êí≠ÊîæÂÆåÊØï
+                if (step_index >= SOS_STEPS)
+                {
+                    step_index = 0; // Âæ™ÁéØÈáçÁΩÆ
+                    
+                    // Â¶ÇÊûú RGB ÁÅØÂ§Ñ‰∫éÂºÄÂêØÁä∂ÊÄÅÔºåÂàáÊç¢È¢úËâ≤
+                    if (led_enable) 
+                    {
+                        current_color++;
+                        if (current_color > COLOR_WHITE) current_color = COLOR_RED;
+                        
+                        switch (current_color) {
+                            case COLOR_RED:   LED_Red();   break;
+                            case COLOR_GREEN: LED_Green(); break;
+                            case COLOR_BLUE:  LED_Blue();  break;
+                            case COLOR_WHITE: LED_White(); break;
+                        }
+                    }
+                }
+            }
+            
+            // Ê†πÊçÆÂΩìÂâçÁä∂ÊÄÅÊâßË°åÂä®‰Ωú
+            if (sos_seq[step_index].beep_on) BEEP_On();
+            else BEEP_Off();
+        }
+        else
+        {
+            BEEP_Off(); // Á°Æ‰øùÁ¶ÅÁî®Áä∂ÊÄÅ‰∏ã‰∏çÂìç
         }
     }
 }
-
-/*********************************************END OF FILE**********************/

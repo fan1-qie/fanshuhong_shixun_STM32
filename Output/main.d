@@ -1,7 +1,7 @@
 ..\..\output\main.o: ..\..\User\main.c
 ..\..\output\main.o: ..\..\Libraries\CMSIS\stm32f10x.h
 ..\..\output\main.o: ..\..\Libraries\CMSIS\core_cm3.h
-..\..\output\main.o: D:\Soft_Ware\MDK511\ARM\ARMCC\bin\..\include\stdint.h
+..\..\output\main.o: D:\ARM\ARMCC\Bin\..\include\stdint.h
 ..\..\output\main.o: ..\..\Libraries\CMSIS\system_stm32f10x.h
 ..\..\output\main.o: ..\..\User\stm32f10x_conf.h
 ..\..\output\main.o: ..\..\Libraries\FWlib\inc\stm32f10x_adc.h
@@ -28,3 +28,7 @@
 ..\..\output\main.o: ..\..\Libraries\FWlib\inc\stm32f10x_usart.h
 ..\..\output\main.o: ..\..\Libraries\FWlib\inc\stm32f10x_wwdg.h
 ..\..\output\main.o: ..\..\Libraries\FWlib\inc\misc.h
+..\..\output\main.o: ..\..\User\SysTick\bsp_systick.h
+..\..\output\main.o: ..\..\User\beep\bsp_beep.h
+..\..\output\main.o: ..\..\User\Key\bsp_key.h
+..\..\output\main.o: ..\..\User\Led\bsp_led.h

@@ -1,34 +1,9 @@
-#ifndef __BSP_KEY_H
-#define __BSP_KEY_H
+#ifndef __KEY_H
+#define __KEY_H
 
 #include "stm32f10x.h"
 
-/* Ò°»ğÖ¸ÄÏÕß°´¼ü£º
-   KEY1 -> PA0£¬KEY2 -> PC13
-   Á½Â·°´¼üµçÂ·ÏàÍ¬£º°´¼üÒ»¶Ë½Ó 3V3£¬IO ¾­ 1K ´®×èµ½°´¼ü½Úµã£¬
-   ½ÚµãÓÉ 4.7K µç×èÏÂÀ­µ½ GND£¬²¢ÓĞ 104 µçÈİÓ²¼şÏû¶¶¡£
-   Òò´Ë£ºÎ´°´ÏÂ = µÍµçÆ½£¬°´ÏÂ = ¸ßµçÆ½¡£                     */
-#define KEY1_PORT   GPIOA
-#define KEY1_CLK    RCC_APB2Periph_GPIOA
-#define KEY1_PIN    GPIO_Pin_0
+void KEY_Init(void);
+uint8_t KEY_Scan(void); // è¿”å› 0:æ— æŒ‰é”®, 1:K1æŒ‰ä¸‹, 2:K2æŒ‰ä¸‹
 
-#define KEY2_PORT   GPIOC
-#define KEY2_CLK    RCC_APB2Periph_GPIOC
-#define KEY2_PIN    GPIO_Pin_13
-
-#define KEY_PRESSED 1
-
-/* KEY_Scan ·µ»ØµÄÊÂ¼şÎ» */
-#define KEY1_EVENT  0x01
-#define KEY2_EVENT  0x02
-
-void KEY_GPIO_Config(void);
-
-/**
-  * @brief  °´¼üÉ¨Ãè£¨·Ç×èÈû£¬ĞèÔÚÖ÷Ñ­»·Àï·´¸´µ÷ÓÃ£©
-  * @param  now_ms: µ±Ç°ºÁÃëÊ±»ù£¨SysTick_GetTick()£©
-  * @retval ±¾´Î¼ì²âµ½µÄ"°´ÏÂ"ÊÂ¼şÎ»£¬KEY1_EVENT / KEY2_EVENT µÄ×éºÏ
-  */
-uint8_t KEY_Scan(uint32_t now_ms);
-
-#endif /* __BSP_KEY_H */
+#endif

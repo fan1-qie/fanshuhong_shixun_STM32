@@ -1,42 +1,24 @@
-/**
-  ******************************************************************************
-  * @file    bsp_systick.c
-  * @brief   SysTick ºÁÃëÊ±»ù£¬ÎªÖ÷Ñ­»·µÄ°´¼üÉ¨ÃèÓëÁ÷Ë®µÆ¶¨Ê±Ìá¹©Ê±¼ä
-  ******************************************************************************
-  */
-#include "bsp_systick.h"
+#include "delay.h"
 
-static volatile uint32_t s_msTick      = 0;  /* ÉÏµçÒÔÀ´µÄºÁÃë¼ÆÊı */
-static volatile uint32_t s_TimingDelay = 0;  /* Delay_ms ÓÃµÄµ¹¼ÆÊ± */
+static volatile uint32_t g_ms_ticks = 0;
 
-void SysTick_Init(void)
+// åˆå§‹åŒ–æ»´ç­”å®šæ—¶å™¨ï¼ˆéä¸­æ–­æ¨¡å¼ï¼‰
+void Delay_Init(void)
 {
-    /* SystemCoreClock ÓÉ SystemInit() ÅäÖÃÎª 72000000£¬³ıÒÔ 1000 ¼´ 1ms */
-    if (SysTick_Config(SystemCoreClock / 1000))
+    // é…ç½® SysTick ä¸º 1ms å‘¨æœŸ (SystemCoreClock ä¸º 72MHz)
+    SysTick->LOAD = SystemCoreClock / 1000 - 1;
+    SysTick->VAL = 0;
+    // ä½¿ç”¨å†…æ ¸æ—¶é’Ÿï¼Œä½¿èƒ½å®šæ—¶å™¨ï¼Œä½†ä¸å¼€å¯ä¸­æ–­ (SysTick_CTRL_TICKINT_Msk ä¸º 0)
+    SysTick->CTRL = SysTick_CTRL_CLKSOURCE_Msk | SysTick_CTRL_ENABLE_Msk;
+}
+
+// è·å–å½“å‰æ¯«ç§’æ•°ï¼ˆå®Œå…¨ä¾é ä¸»å¾ªç¯è½®è¯¢æŸ¥è¯¢ï¼‰
+uint32_t Get_Tick(void)
+{
+    // å¦‚æœ COUNTFLAG ä¸º 1ï¼Œè¯´æ˜åˆšå¥½å‘ç”Ÿäº† 1ms çš„å›ç»•
+    if (SysTick->CTRL & SysTick_CTRL_COUNTFLAG_Msk)
     {
-        /* ²ÎÊı·Ç·¨£¬Í£ÔÚÕâÀï·½±ãÅÅ²é */
-        while (1);
+        g_ms_ticks++; // åªåŠ 1æ¬¡ï¼Œè¯»å– CTRL ä¼šè‡ªåŠ¨æ¸…é™¤è¯¥æ ‡å¿—ä½
     }
+    return g_ms_ticks;
 }
-
-uint32_t SysTick_GetTick(void)
-{
-    return s_msTick;
-}
-
-void Delay_ms(__IO uint32_t ms)
-{
-    s_TimingDelay = ms;
-    while (s_TimingDelay != 0);
-}
-
-void TimingDelay_Decrement(void)
-{
-    s_msTick++;
-    if (s_TimingDelay != 0)
-    {
-        s_TimingDelay--;
-    }
-}
-
-/*********************************************END OF FILE**********************/

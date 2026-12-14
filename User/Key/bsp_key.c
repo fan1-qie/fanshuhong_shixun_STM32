@@ -1,80 +1,73 @@
-/**
-  ******************************************************************************
-  * @file    bsp_key.c
-  * @brief   KEY1(PA0) / KEY2(PC13)  ‰»Î≥ı ºªØ”Î¥¯œ˚∂∂µƒ∞¥œ¬ ¬º˛…®√Ë
-  ******************************************************************************
-  */
-#include "bsp_key.h"
+#include "key.h"
+#include "delay.h"
 
-#define KEY_DEBOUNCE_MS   20     /* »Ìº˛œ˚∂∂ ±º‰£¨≈‰∫œ∞Â…œ 104 µÁ»›◊„πª */
-
-typedef struct
-{
-    uint8_t  raw;                /* ◊ÓΩ¸“ª¥Œ∂¡µΩµƒµÁ∆Ω */
-    uint8_t  stable;             /* “—»∑»œµƒŒ»∂®µÁ∆Ω */
-    uint32_t change_ms;          /* µÁ∆Ωø™ º±‰ªØµƒ ±øÃ */
-} KeyState_TypeDef;
-
-static KeyState_TypeDef s_key[2];
-
-void KEY_GPIO_Config(void)
+void KEY_Init(void)
 {
     GPIO_InitTypeDef GPIO_InitStructure;
-
-    RCC_APB2PeriphClockCmd(KEY1_CLK | KEY2_CLK, ENABLE);
-
-    /* ∞Â…œ“—”– 4.7K œ¬¿≠£¨”√∏°ø’ ‰»Îº¥ø… */
-    GPIO_InitStructure.GPIO_Mode  = GPIO_Mode_IN_FLOATING;
-    GPIO_InitStructure.GPIO_Speed = GPIO_Speed_50MHz;
-
-    GPIO_InitStructure.GPIO_Pin = KEY1_PIN;
-    GPIO_Init(KEY1_PORT, &GPIO_InitStructure);
-
-    GPIO_InitStructure.GPIO_Pin = KEY2_PIN;
-    GPIO_Init(KEY2_PORT, &GPIO_InitStructure);
-
-    s_key[0].raw = s_key[0].stable = 0;
-    s_key[1].raw = s_key[1].stable = 0;
-    s_key[0].change_ms = s_key[1].change_ms = 0;
+    
+    // ÂºÄÂêØ GPIOA Âíå GPIOC Êó∂Èíü
+    RCC_APB2PeriphClockCmd(RCC_APB2Periph_GPIOA | RCC_APB2Periph_GPIOC, ENABLE);
+    
+    // K1 -> PA0Ôºå‰∏äÊãâËæìÂÖ•
+    GPIO_InitStructure.GPIO_Pin = GPIO_Pin_0;
+    GPIO_InitStructure.GPIO_Mode = GPIO_Mode_IPU; 
+    GPIO_Init(GPIOA, &GPIO_InitStructure);
+    
+    // K2 -> PC13Ôºå‰∏äÊãâËæìÂÖ•
+    GPIO_InitStructure.GPIO_Pin = GPIO_Pin_13;
+    GPIO_Init(GPIOC, &GPIO_InitStructure);
 }
 
-/**
-  * @brief  µ•∏ˆ∞¥º¸µƒœ˚∂∂◊¥Ã¨ª˙£¨÷ª‘⁄"Œ»∂®∞¥œ¬"’‚“ª—ÿ∑µªÿ“ª¥Œ 1
-  */
-static uint8_t Key_Filter(uint8_t index, uint8_t level, uint32_t now_ms)
+// ÈùûÈòªÂ°ûÊåâÈîÆÊâ´ÊèèÔºàÂ∏¶ËΩØ‰ª∂Èò≤ÊäñÔºâ
+uint8_t KEY_Scan(void)
 {
-    KeyState_TypeDef *k = &s_key[index];
-
-    if (level != k->raw)
+    static uint32_t key1_press_tick = 0;
+    static uint32_t key2_press_tick = 0;
+    
+    // --- K1 (PA0) Âà§Êñ≠ ---
+    if (GPIO_ReadInputDataBit(GPIOA, GPIO_Pin_0) == 0)
     {
-        k->raw       = level;
-        k->change_ms = now_ms;
-        return 0;
-    }
-
-    if (((uint32_t)(now_ms - k->change_ms) >= KEY_DEBOUNCE_MS) &&
-        (level != k->stable))
-    {
-        k->stable = level;
-        if (level == KEY_PRESSED)
+        if (key1_press_tick == 0) 
         {
-            return 1;           /* “ª¥Œ”––ß∞¥œ¬ */
+            key1_press_tick = Get_Tick(); // ËÆ∞ÂΩïÊåâ‰∏ãÁû¨Èó¥ÁöÑÊó∂Èó¥Êà≥
+        }
+        else if ((Get_Tick() - key1_press_tick) >= 20) // Á®≥ÂÆö‰øùÊåÅ 20ms ‰ΩéÁîµÂπ≥
+        {
+            // Á≠âÂæÖÊùæÊâãÔºåÈò≤Ê≠¢ÈïøÊåâËøûÁª≠Ëß¶Âèë
+            while (GPIO_ReadInputDataBit(GPIOA, GPIO_Pin_0) == 0) 
+            {
+                Get_Tick(); // ÂøÖÈ°ª‰∏ÄÁõ¥ËΩÆËØ¢‰ª•Èò≤‰∏¢ Tick
+            }
+            key1_press_tick = 0;
+            return 1; // K1 Ëß¶Âèë
         }
     }
+    else 
+    {
+        key1_press_tick = 0; // ÁîµÂπ≥ÊÅ¢Â§çÈ´òÔºåÊ∏ÖÈô§Êó∂Èó¥Êà≥
+    }
+
+    // --- K2 (PC13) Âà§Êñ≠ ---
+    if (GPIO_ReadInputDataBit(GPIOC, GPIO_Pin_13) == 0)
+    {
+        if (key2_press_tick == 0) 
+        {
+            key2_press_tick = Get_Tick();
+        }
+        else if ((Get_Tick() - key2_press_tick) >= 20) 
+        {
+            while (GPIO_ReadInputDataBit(GPIOC, GPIO_Pin_13) == 0) 
+            {
+                Get_Tick();
+            }
+            key2_press_tick = 0;
+            return 2; // K2 Ëß¶Âèë
+        }
+    }
+    else 
+    {
+        key2_press_tick = 0;
+    }
+    
     return 0;
 }
-
-uint8_t KEY_Scan(uint32_t now_ms)
-{
-    uint8_t event = 0;
-
-    if (Key_Filter(0, GPIO_ReadInputDataBit(KEY1_PORT, KEY1_PIN), now_ms))
-        event |= KEY1_EVENT;
-
-    if (Key_Filter(1, GPIO_ReadInputDataBit(KEY2_PORT, KEY2_PIN), now_ms))
-        event |= KEY2_EVENT;
-
-    return event;
-}
-
-/*********************************************END OF FILE**********************/
