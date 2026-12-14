@@ -1,4 +1,4 @@
-#include "beep.h"
+#include "bsp_beep.h"
 
 void BEEP_Init(void)
 {

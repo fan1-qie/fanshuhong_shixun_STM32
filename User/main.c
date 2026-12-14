@@ -1,19 +1,19 @@
 #include "stm32f10x.h"
-#include "delay.h"
-#include "beep.h"
-#include "led.h"
-#include "key.h"
+#include "bsp_systick.h"
+#include "bsp_beep.h"
+#include "bsp_led.h"
+#include "bsp_key.h"
+#include "bsp_usart.h" // 新增引入串口头文件
 
 // 颜色状态枚举
 typedef enum { COLOR_RED = 0, COLOR_GREEN, COLOR_BLUE, COLOR_WHITE } ColorState_t;
 
-// SOS 序列表：{是否响(1响0停), 持续时间(ms)}
+// SOS 序列表
 typedef struct {
     uint8_t beep_on;
     uint16_t duration;
 } MorseStep_t;
 
-// SOS序列：短(100) 短(100) 短(100) | 长(300) 长(300) 长(300) | 短(100) 短(100) 短(100) + 长停顿(1000)
 const MorseStep_t sos_seq[] = {
     {1, 100}, {0, 100}, {1, 100}, {0, 100}, {1, 100}, {0, 300}, // S
     {1, 300}, {0, 100}, {1, 300}, {0, 100}, {1, 300}, {0, 300}, // O
@@ -23,29 +23,37 @@ const MorseStep_t sos_seq[] = {
 
 int main(void)
 {
+    // Keil ARMCC 默认使用 C90，所有变量声明必须放在语句块的最前面
+    uint8_t beep_enable = 0;                    // 蜂鸣器 SOS 开关
+    uint8_t led_enable = 0;                     // RGB 灯开关
+    ColorState_t current_color = COLOR_RED;     // 当前颜色
+    uint8_t step_index = 0;                     // SOS 序列索引
+    uint32_t step_start_tick = 0;               // 当前步起始时间
+
     // 1. 初始化硬件
-    Delay_Init();
+    Delay_Init();    // 非中断滴答定时器（原 SysTick_Init 并不存在）
     BEEP_Init();
     LED_Init();
     KEY_Init();
-    
-    // 2. 系统变量（上电默认关闭蜂鸣器和灯）
-    uint8_t beep_enable = 0;     
-    uint8_t led_enable = 0;      
-    ColorState_t current_color = COLOR_RED; 
-    
-    uint8_t step_index = 0;           // SOS 步骤索引
-    uint32_t step_start_tick = 0;     // 当前步骤的开始时间戳
-    
+    USART1_Config(); // 初始化串口1 (115200)
+
+    // 2. 【实现复位发送 reset】上电/复位后立即发送
+    printf("reset\r\n");
+
     while (1)
     {
-        // ---------------- 1. 按键处理 ----------------
-        uint8_t key = KEY_Scan();
-        
+        uint8_t key; // 同样必须放在 while 块的开头
+
+        // 串口接收已改为 USART1 RXNE 中断处理（见 stm32f10x_it.c）
+
+        // ---------------- 按键处理 ----------------
+        key = KEY_Scan();
+
         if (key == 1) // K1: 控制灯
         {
-            led_enable = !led_enable; 
-            if (led_enable) 
+            led_enable = !led_enable;
+            printf("LED: %s\r\n", led_enable ? "ON" : "OFF"); // 状态反馈到电脑
+            if (led_enable)
             {
                 switch (current_color) {
                     case COLOR_RED:   LED_Red();   break;
@@ -53,45 +61,41 @@ int main(void)
                     case COLOR_BLUE:  LED_Blue();  break;
                     case COLOR_WHITE: LED_White(); break;
                 }
-            } 
+            }
             else LED_Off();
         }
         else if (key == 2) // K2: 控制蜂鸣器
         {
             beep_enable = !beep_enable;
-            if (!beep_enable) 
+            printf("BEEP: %s\r\n", beep_enable ? "ON" : "OFF");
+            if (!beep_enable)
             {
-                BEEP_Off();                   // 立即关停
-                step_index = 0;               // 重置SOS序列
-                step_start_tick = Get_Tick(); // 记录复位时间
+                BEEP_Off();
+                step_index = 0;
+                step_start_tick = Get_Tick();
             }
-            else 
+            else
             {
-                step_start_tick = Get_Tick(); // 开启时重置计时，防止立刻跳变
+                step_start_tick = Get_Tick();
             }
         }
-        
-        // ---------------- 2. 非阻塞 SOS 状态机 ----------------
-        // 注意：一定要放在主循环频繁执行
+
+        // ---------------- 3. 非阻塞 SOS 状态机 ----------------
         if (beep_enable)
         {
-            // 检查当前步骤是否到了设定的时间
             if ((Get_Tick() - step_start_tick) >= sos_seq[step_index].duration)
             {
-                step_start_tick = Get_Tick(); // 记录新步骤开始
-                step_index++;                 // 切换步骤
-                
-                // 一轮 SOS 播放完毕
+                step_start_tick = Get_Tick();
+                step_index++;
+
                 if (step_index >= SOS_STEPS)
                 {
-                    step_index = 0; // 循环重置
-                    
-                    // 如果 RGB 灯处于开启状态，切换颜色
-                    if (led_enable) 
+                    step_index = 0;
+                    if (led_enable)
                     {
                         current_color++;
                         if (current_color > COLOR_WHITE) current_color = COLOR_RED;
-                        
+
                         switch (current_color) {
                             case COLOR_RED:   LED_Red();   break;
                             case COLOR_GREEN: LED_Green(); break;
@@ -101,14 +105,12 @@ int main(void)
                     }
                 }
             }
-            
-            // 根据当前状态执行动作
             if (sos_seq[step_index].beep_on) BEEP_On();
             else BEEP_Off();
         }
         else
         {
-            BEEP_Off(); // 确保禁用状态下不响
+            BEEP_Off();
         }
     }
 }
