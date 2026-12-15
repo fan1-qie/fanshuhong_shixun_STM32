@@ -26,8 +26,9 @@
 /* Includes ------------------------------------------------------------------*/
 #include "stm32f10x_it.h"
 #include "bsp_usart.h"
+#include "bsp_systick.h"
 
-/* 非中断版本：1ms 时基由 bsp_systick.c 的 Get_Tick() 轮询维护 */
+/* 中断版本：1ms 时基由 SysTick_Handler + SysTick_Increment() 维护 */
 
 /** @addtogroup STM32F10x_StdPeriph_Template
   * @{
@@ -139,7 +140,7 @@ void PendSV_Handler(void)
   */
 void SysTick_Handler(void)
 {
-    /* 非中断版本：SysTick 中断未使能，时基由 Get_Tick() 轮询维护，此处留空 */
+    SysTick_Increment();  // 1ms 中断，毫秒计数 +1
 }
 
 /**
@@ -155,6 +156,9 @@ void USART1_IRQHandler(void)
     {
         ch = (uint8_t)USART_ReceiveData(USART1); // 读 DR 自动清除 RXNE 标志
         USART_SendChar(ch);                    // 原样回显
+
+        // 串口命令：1 红灯亮 / 2 红灯灭 / 3 蜂鸣器响 / 4 蜂鸣器停
+        if (ch >= 0x31 && ch <= 0x34) g_uart_cmd = ch;
 
         // 兼容"点击 reset 发送 reset"：PC 发来字符串 reset 时追加回复
         if (ch == rst_cmd[rst_idx])

@@ -17,56 +17,52 @@ void KEY_Init(void)
     GPIO_Init(GPIOC, &GPIO_InitStructure);
 }
 
-// 非阻塞按键扫描（带软件防抖）
+// 非阻塞按键扫描（20ms 软件防抖，按住只触发一次，不等待松手）
 uint8_t KEY_Scan(void)
 {
     static uint32_t key1_press_tick = 0;
     static uint32_t key2_press_tick = 0;
-    
+    static uint8_t key1_reported = 0;
+    static uint8_t key2_reported = 0;
+    uint8_t ret = 0;
+
     // --- K1 (PA0) 判断 ---
     if (GPIO_ReadInputDataBit(GPIOA, GPIO_Pin_0) == 0)
     {
-        if (key1_press_tick == 0) 
+        if (key1_press_tick == 0)
         {
             key1_press_tick = Get_Tick(); // 记录按下瞬间的时间戳
         }
-        else if ((Get_Tick() - key1_press_tick) >= 20) // 稳定保持 20ms 低电平
+        else if (!key1_reported && (Get_Tick() - key1_press_tick) >= 20)
         {
-            // 等待松手，防止长按连续触发
-            while (GPIO_ReadInputDataBit(GPIOA, GPIO_Pin_0) == 0) 
-            {
-                Get_Tick(); // 必须一直轮询以防丢 Tick
-            }
-            key1_press_tick = 0;
-            return 1; // K1 触发
+            key1_reported = 1;           // 已上报，按住期间不再重复触发
+            ret = 1;
         }
     }
-    else 
+    else
     {
-        key1_press_tick = 0; // 电平恢复高，清除时间戳
+        key1_press_tick = 0;
+        key1_reported = 0;               // 松手后才允许下一次触发
     }
 
     // --- K2 (PC13) 判断 ---
     if (GPIO_ReadInputDataBit(GPIOC, GPIO_Pin_13) == 0)
     {
-        if (key2_press_tick == 0) 
+        if (key2_press_tick == 0)
         {
             key2_press_tick = Get_Tick();
         }
-        else if ((Get_Tick() - key2_press_tick) >= 20) 
+        else if (!key2_reported && (Get_Tick() - key2_press_tick) >= 20)
         {
-            while (GPIO_ReadInputDataBit(GPIOC, GPIO_Pin_13) == 0) 
-            {
-                Get_Tick();
-            }
-            key2_press_tick = 0;
-            return 2; // K2 触发
+            key2_reported = 1;
+            ret = 2;
         }
     }
-    else 
+    else
     {
         key2_press_tick = 0;
+        key2_reported = 0;
     }
-    
-    return 0;
+
+    return ret;
 }

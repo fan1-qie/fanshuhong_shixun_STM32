@@ -1,5 +1,8 @@
 #include "bsp_usart.h"
 
+// 串口命令邮箱：中断只置位，具体动作由 main.c 主循环执行
+volatile uint8_t g_uart_cmd = 0;
+
 // 串口1初始化 (PA9 TX, PA10 RX)
 void USART1_Config(void)
 {

@@ -3,12 +3,25 @@
 #include "bsp_beep.h"
 #include "bsp_led.h"
 #include "bsp_key.h"
-#include "bsp_usart.h" // 新增引入串口头文件
+#include "bsp_usart.h"
 
-// 颜色状态枚举
-typedef enum { COLOR_RED = 0, COLOR_GREEN, COLOR_BLUE, COLOR_WHITE } ColorState_t;
+/*
+ * 串口命令控制版（115200 8-N-1，USART1 RXNE 中断接收）
+ *   发 1 -> 红灯亮，发 2 -> 红灯灭
+ *   发 3 -> 蜂鸣器响，发 4 -> 蜂鸣器不响
+ * 命令由 stm32f10x_it.c 的 USART1_IRQHandler 写入 g_uart_cmd，
+ * 主循环取出后执行，中断里只做回显和置位，不做 GPIO 操作。
+ *
+ * 保留原有功能：
+ *   SysTick 1ms 中断时基 + 500ms 红绿自动转换（上电默认开，打印 RED/GREEN）
+ *   K1 暂停/继续红绿转换，K2 蜂鸣器 SOS，reset 字符串回显
+ * 说明：发 1/2 会暂停 500ms 自动转换，保证红灯状态不被覆盖；按 K1 可恢复。
+ *       发 3/4 会接管蜂鸣器（停 SOS），按 K2 可恢复 SOS。
+ */
 
-// SOS 序列表
+#define TRAFFIC_PERIOD_MS   500
+
+// SOS 摩斯序列表：{是否鸣叫, 持续毫秒数}
 typedef struct {
     uint8_t beep_on;
     uint16_t duration;
@@ -23,94 +36,144 @@ const MorseStep_t sos_seq[] = {
 
 int main(void)
 {
-    // Keil ARMCC 默认使用 C90，所有变量声明必须放在语句块的最前面
-    uint8_t beep_enable = 0;                    // 蜂鸣器 SOS 开关
-    uint8_t led_enable = 0;                     // RGB 灯开关
-    ColorState_t current_color = COLOR_RED;     // 当前颜色
-    uint8_t step_index = 0;                     // SOS 序列索引
-    uint32_t step_start_tick = 0;               // 当前步起始时间
+    // Keil ARMCC 默认 C90，所有变量声明必须放在语句块最前面
+    uint8_t traffic_enable = 1;          // 红绿灯自动转换开关，上电默认开
+    uint8_t is_green = 0;                // 当前是否为绿灯（0=红灯）
+    uint32_t last_switch_tick = 0;       // 上一次颜色转换的 SysTick 时间戳
+    uint8_t beep_enable = 0;             // 蜂鸣器 SOS 开关
+    uint8_t beep_manual = 0;              // 串口命令接管蜂鸣器，主循环不再改动它
+    uint8_t step_index = 0;              // SOS 序列索引
+    uint32_t step_start_tick = 0;        // 当前 SOS 步起始时间
 
     // 1. 初始化硬件
-    Delay_Init();    // 非中断滴答定时器（原 SysTick_Init 并不存在）
-    BEEP_Init();
+    Delay_Init();    // SysTick 1ms 中断时基
+    BEEP_Init();     // PA8，高电平响
     LED_Init();
     KEY_Init();
-    USART1_Config(); // 初始化串口1 (115200)
+    USART1_Config(); // 115200 8-N-1，RXNE 中断
 
-    // 2. 【实现复位发送 reset】上电/复位后立即发送
+    // 2. 上电提示 + 初始红灯
     printf("reset\r\n");
+    LED_Red();
+    printf("RED\r\n");
+    last_switch_tick = Get_Tick();
+    step_start_tick = last_switch_tick;
 
     while (1)
     {
-        uint8_t key; // 同样必须放在 while 块的开头
+        uint8_t key;      // 同样必须放在 while 块开头
+        uint8_t cmd;
+        uint32_t now;
 
-        // 串口接收已改为 USART1 RXNE 中断处理（见 stm32f10x_it.c）
+        // ---------------- 串口命令 1/2/3/4 ----------------
+        cmd = g_uart_cmd;
+        if (cmd != 0)
+        {
+            g_uart_cmd = 0;   // 取走命令，避免重复执行
 
-        // ---------------- 按键处理 ----------------
+            switch (cmd)
+            {
+            case '1':        // 红灯亮
+                traffic_enable = 0;   // 暂停自动转换，红灯状态保持
+                LED_Red();
+                printf("\r\nCMD1: RED LED ON\r\n");
+                break;
+
+            case '2':        // 红灯灭
+                traffic_enable = 0;
+                LED_Off();
+                printf("\r\nCMD2: RED LED OFF\r\n");
+                break;
+
+            case '3':        // 蜂鸣器响（常响）
+                beep_enable = 0;      // 停 SOS
+                beep_manual = 1;
+                BEEP_On();
+                printf("\r\nCMD3: BEEP ON\r\n");
+                break;
+
+            case '4':        // 蜂鸣器不响
+                beep_enable = 0;
+                beep_manual = 1;
+                BEEP_Off();
+                printf("\r\nCMD4: BEEP OFF\r\n");
+                break;
+
+            default:
+                break;
+            }
+        }
+
+        // ---------------- 按键 ----------------
         key = KEY_Scan();
 
-        if (key == 1) // K1: 控制灯
+        if (key == 1) // K1: 暂停 / 继续红绿灯转换
         {
-            led_enable = !led_enable;
-            printf("LED: %s\r\n", led_enable ? "ON" : "OFF"); // 状态反馈到电脑
-            if (led_enable)
+            traffic_enable = !traffic_enable;
+            printf("TRAFFIC: %s\r\n", traffic_enable ? "ON" : "OFF");
+            if (traffic_enable)
             {
-                switch (current_color) {
-                    case COLOR_RED:   LED_Red();   break;
-                    case COLOR_GREEN: LED_Green(); break;
-                    case COLOR_BLUE:  LED_Blue();  break;
-                    case COLOR_WHITE: LED_White(); break;
-                }
+                is_green = 0;
+                LED_Red();
+                last_switch_tick = Get_Tick();
             }
-            else LED_Off();
+            else
+            {
+                LED_Off();
+            }
         }
-        else if (key == 2) // K2: 控制蜂鸣器
+        else if (key == 2) // K2: 蜂鸣器 SOS
         {
+            beep_manual = 0;   // 交还控制权给 SOS
             beep_enable = !beep_enable;
             printf("BEEP: %s\r\n", beep_enable ? "ON" : "OFF");
+            step_start_tick = Get_Tick();
             if (!beep_enable)
             {
                 BEEP_Off();
                 step_index = 0;
-                step_start_tick = Get_Tick();
+            }
+        }
+
+        now = Get_Tick();
+
+        // ---------------- SysTick 500ms 红绿灯转换 ----------------
+        if (traffic_enable && (now - last_switch_tick) >= TRAFFIC_PERIOD_MS)
+        {
+            last_switch_tick = now;   // 更新时间戳，保证每 500ms 一次
+            is_green = !is_green;
+
+            if (is_green)
+            {
+                LED_Green();
+                printf("GREEN\r\n");
             }
             else
             {
-                step_start_tick = Get_Tick();
+                LED_Red();
+                printf("RED\r\n");
             }
         }
 
-        // ---------------- 3. 非阻塞 SOS 状态机 ----------------
-        if (beep_enable)
+        // ---------------- 蜂鸣器 SOS 非阻塞状态机 ----------------
+        // beep_manual=1 时蜂鸣器由串口命令 3/4 独占，主循环不改动
+        if (!beep_manual)
         {
-            if ((Get_Tick() - step_start_tick) >= sos_seq[step_index].duration)
+            if (beep_enable)
             {
-                step_start_tick = Get_Tick();
-                step_index++;
-
-                if (step_index >= SOS_STEPS)
+                if ((now - step_start_tick) >= sos_seq[step_index].duration)
                 {
-                    step_index = 0;
-                    if (led_enable)
-                    {
-                        current_color++;
-                        if (current_color > COLOR_WHITE) current_color = COLOR_RED;
-
-                        switch (current_color) {
-                            case COLOR_RED:   LED_Red();   break;
-                            case COLOR_GREEN: LED_Green(); break;
-                            case COLOR_BLUE:  LED_Blue();  break;
-                            case COLOR_WHITE: LED_White(); break;
-                        }
-                    }
+                    step_start_tick = now;
+                    step_index++;
+                    if (step_index >= SOS_STEPS) step_index = 0;
                 }
+                if (sos_seq[step_index].beep_on) BEEP_On();
+                else BEEP_Off();
             }
-            if (sos_seq[step_index].beep_on) BEEP_On();
-            else BEEP_Off();
-        }
-        else
-        {
-            BEEP_Off();
+            else
+            {
+                BEEP_Off();
+            }
         }
     }
 }

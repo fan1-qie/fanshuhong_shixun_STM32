@@ -13,8 +13,12 @@ void LED_Init(void)
     LED_Off();
 }
 
-void LED_Red(void)   { GPIO_ResetBits(GPIOB, GPIO_Pin_1); GPIO_SetBits(GPIOB, GPIO_Pin_0 | GPIO_Pin_5); }
+/* Wildfire Guider RGB LED: common-anode, LOW level turns ON.
+ * PB5 = RED, PB0 = GREEN, PB1 = BLUE  (schematic: LED_R <-> P5)
+ * Old template had RED/BLUE swapped, so LED_Red() actually lit blue.
+ */
+void LED_Red(void)   { GPIO_ResetBits(GPIOB, GPIO_Pin_5); GPIO_SetBits(GPIOB, GPIO_Pin_0 | GPIO_Pin_1); }
 void LED_Green(void) { GPIO_ResetBits(GPIOB, GPIO_Pin_0); GPIO_SetBits(GPIOB, GPIO_Pin_1 | GPIO_Pin_5); }
-void LED_Blue(void)  { GPIO_ResetBits(GPIOB, GPIO_Pin_5); GPIO_SetBits(GPIOB, GPIO_Pin_0 | GPIO_Pin_1); }
+void LED_Blue(void)  { GPIO_ResetBits(GPIOB, GPIO_Pin_1); GPIO_SetBits(GPIOB, GPIO_Pin_0 | GPIO_Pin_5); }
 void LED_White(void) { GPIO_ResetBits(GPIOB, GPIO_Pin_0 | GPIO_Pin_1 | GPIO_Pin_5); }
 void LED_Off(void)   { GPIO_SetBits(GPIOB, GPIO_Pin_0 | GPIO_Pin_1 | GPIO_Pin_5); }
