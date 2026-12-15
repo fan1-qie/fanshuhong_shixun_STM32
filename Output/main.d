@@ -30,5 +30,7 @@
 ..\..\output\main.o: ..\..\Libraries\FWlib\inc\misc.h
 ..\..\output\main.o: ..\..\User\SysTick\bsp_systick.h
 ..\..\output\main.o: ..\..\User\beep\bsp_beep.h
-..\..\output\main.o: ..\..\User\Key\bsp_key.h
 ..\..\output\main.o: ..\..\User\Led\bsp_led.h
+..\..\output\main.o: ..\..\User\Key\bsp_key.h
+..\..\output\main.o: ..\..\User\bsp_usart.h
+..\..\output\main.o: D:\ARM\ARMCC\Bin\..\include\stdio.h

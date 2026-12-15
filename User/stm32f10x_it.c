@@ -154,8 +154,7 @@ void USART1_IRQHandler(void)
     if (USART_GetITStatus(USART1, USART_IT_RXNE) != RESET)
     {
         ch = (uint8_t)USART_ReceiveData(USART1); // 读 DR 自动清除 RXNE 标志
-        USART_SendData(USART1, (uint16_t)ch);    // 原样回显
-        while (USART_GetFlagStatus(USART1, USART_FLAG_TXE) == RESET);
+        USART_SendChar(ch);                    // 原样回显
 
         // 兼容"点击 reset 发送 reset"：PC 发来字符串 reset 时追加回复
         if (ch == rst_cmd[rst_idx])

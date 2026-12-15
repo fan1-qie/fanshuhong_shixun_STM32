@@ -5,6 +5,7 @@
 #include <stdio.h>
 
 void USART1_Config(void);
+void USART_SendChar(uint8_t ch);
 void USART_SendString(char *str);
 
 #endif
