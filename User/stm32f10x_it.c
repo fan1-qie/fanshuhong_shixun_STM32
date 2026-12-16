@@ -196,10 +196,14 @@ void EXTI0_IRQHandler(void)
     {
         EXTI_ClearITPendingBit(EXTI_Line0);   // 必须清挂起位，否则反复进中断
         now = Get_Tick();
-        if (now - s_k1_tick >= 20)           // 20ms 软件消抖
+        /* 双边沿触发：只有电平偏离松手常态才算「按下」，松开的边沿直接丢弃 */
+        if ((uint8_t)GPIO_ReadInputDataBit(GPIOA, GPIO_Pin_0) != g_key_idle_level[0])
         {
-            s_k1_tick = now;
-            g_key_cmd = 1;
+            if (now - s_k1_tick >= 20)       // 20ms 软件消抖
+            {
+                s_k1_tick = now;
+                g_key_cmd = 1;
+            }
         }
     }
 }
@@ -215,10 +219,13 @@ void EXTI15_10_IRQHandler(void)
     {
         EXTI_ClearITPendingBit(EXTI_Line13);
         now = Get_Tick();
-        if (now - s_k2_tick >= 20)
+        if ((uint8_t)GPIO_ReadInputDataBit(GPIOC, GPIO_Pin_13) != g_key_idle_level[1])
         {
-            s_k2_tick = now;
-            g_key_cmd = 2;
+            if (now - s_k2_tick >= 20)
+            {
+                s_k2_tick = now;
+                g_key_cmd = 2;
+            }
         }
     }
 }
