@@ -1,9 +1,5 @@
 #include "bsp_key.h"
 
-// 按键事件邮箱：EXTI 中断里置位，main.c 主循环取走执行
-// 0 = 无按键，1 = K1(PA0)，2 = K2(PC13)
-volatile uint8_t g_key_cmd = 0;
-
 // 上电时采样的按键「松开」电平，供中断服务函数判断边沿极性
 // 这块板子按键按下接 3V3（高电平有效），松开由下拉电阻拉低，故常态为 0；
 // 用采样值比较而不是写死 0/1，可兼容按下为低电平的其它板子。
@@ -52,17 +48,18 @@ void KEY_EXTI_Init(void)
     g_key_idle_level[0] = GPIO_ReadInputDataBit(GPIOA, GPIO_Pin_0);
     g_key_idle_level[1] = GPIO_ReadInputDataBit(GPIOC, GPIO_Pin_13);
 
-    // 6. NVIC 优先级分组（整个工程只设置一次）
-    NVIC_PriorityGroupConfig(NVIC_PriorityGroup_2);
+    // 6. NVIC 使用全抢占优先级分组（FreeRTOS 要求），共 16 级 0~15
+    NVIC_PriorityGroupConfig(NVIC_PriorityGroup_4);
 
-    // 7. NVIC 使能两个 EXTI 中断通道
+    // 7. NVIC 使能两个 EXTI 中断通道：优先级须 >=
+    //    configLIBRARY_MAX_SYSCALL_INTERRUPT_PRIORITY(5) 才能调用 ...FromISR()
     NVIC_InitStructure.NVIC_IRQChannel = EXTI0_IRQn;
-    NVIC_InitStructure.NVIC_IRQChannelPreemptionPriority = 2;
+    NVIC_InitStructure.NVIC_IRQChannelPreemptionPriority = 7;
     NVIC_InitStructure.NVIC_IRQChannelSubPriority = 0;
     NVIC_InitStructure.NVIC_IRQChannelCmd = ENABLE;
     NVIC_Init(&NVIC_InitStructure);
 
     NVIC_InitStructure.NVIC_IRQChannel = EXTI15_10_IRQn;
-    NVIC_InitStructure.NVIC_IRQChannelSubPriority = 1;
+    NVIC_InitStructure.NVIC_IRQChannelPreemptionPriority = 7;
     NVIC_Init(&NVIC_InitStructure);
 }

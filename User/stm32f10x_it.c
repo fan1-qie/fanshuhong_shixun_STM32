@@ -28,9 +28,15 @@
 #include "bsp_usart.h"
 #include "bsp_systick.h"
 #include "bsp_key.h"
+#include "FreeRTOS.h"
+#include "task.h"
+#include "queue.h"
+#include "app_config.h"
 
-/* 中断版本：1ms 时基由 SysTick_Handler + SysTick_Increment() 维护 */
-/* 按键改为 EXTI 外部中断：EXTI0_IRQHandler / EXTI15_10_IRQHandler */
+/* FreeRTOS 接管调度后：SVC / PendSV 由 port.c 的 vPortSVCHandler /
+ * xPortPendSVHandler（FreeRTOSConfig.h 里宏映射）实现，故本文件不再定义。
+ * SysTick_Handler 同时维护 BSP 的 1ms 时基和 FreeRTOS 的 tick。 */
+extern void xPortSysTickHandler(void);
 
 /** @addtogroup STM32F10x_StdPeriph_Template
   * @{
@@ -113,9 +119,7 @@ void UsageFault_Handler(void)
   * @param  None
   * @retval None
   */
-void SVC_Handler(void)
-{
-}
+/* SVC_Handler 由 FreeRTOS/port/port.c 的 vPortSVCHandler 提供 */
 
 /**
   * @brief  This function handles Debug Monitor exception.
@@ -131,9 +135,7 @@ void DebugMon_Handler(void)
   * @param  None
   * @retval None
   */
-void PendSV_Handler(void)
-{
-}
+/* PendSV_Handler 由 FreeRTOS/port/port.c 的 xPortPendSVHandler 提供 */
 
 /**
   * @brief  This function handles SysTick Handler.
@@ -142,7 +144,12 @@ void PendSV_Handler(void)
   */
 void SysTick_Handler(void)
 {
-    SysTick_Increment();  // 1ms 中断，毫秒计数 +1
+    SysTick_Increment();     // BSP 1ms 时基（DHT11 us 延时/Get_Tick 使用）
+    /* 调度器启动前不能调用 xPortSysTickHandler（任务链表尚未初始化） */
+    if (xTaskGetSchedulerState() != taskSCHEDULER_NOT_STARTED)
+    {
+        xPortSysTickHandler();   // FreeRTOS 调度 tick（1ms）
+    }
 }
 
 /**
@@ -151,6 +158,8 @@ void SysTick_Handler(void)
 void USART1_IRQHandler(void)
 {
     uint8_t ch;
+    BaseType_t xHigherPriorityTaskWoken = pdFALSE;
+    AppEvent_t evt;
     static const char rst_cmd[] = "reset";
     static uint8_t rst_idx = 0;
 
@@ -159,8 +168,15 @@ void USART1_IRQHandler(void)
         ch = (uint8_t)USART_ReceiveData(USART1); // 读 DR 自动清除 RXNE 标志
         USART_SendChar(ch);                    // 原样回显
 
-        // 串口命令：1 红灯亮 / 2 红灯灭 / 3 蜂鸣器响 / 4 蜂鸣器停
-        if (ch >= 0x31 && ch <= 0x34) g_uart_cmd = ch;
+        /* 串口命令 1/2/3/4 不再写全局邮箱，改投递到 FreeRTOS 事件队列 */
+        if (ch >= '1' && ch <= '4')
+        {
+            evt.type = APP_EVT_CMD1 + (ch - '1');
+            if (g_evt_queue != NULL)
+            {
+                xQueueSendFromISR(g_evt_queue, &evt, &xHigherPriorityTaskWoken);
+            }
+        }
 
         // 兼容"点击 reset 发送 reset"：PC 发来字符串 reset 时追加回复
         if (ch == rst_cmd[rst_idx])
@@ -177,6 +193,7 @@ void USART1_IRQHandler(void)
             rst_idx = (ch == rst_cmd[0]) ? 1 : 0;
         }
     }
+    portEND_SWITCHING_ISR(xHigherPriorityTaskWoken);
 }
 
 
@@ -191,6 +208,8 @@ static uint32_t s_k2_tick = 0;
 void EXTI0_IRQHandler(void)
 {
     uint32_t now;
+    BaseType_t xHigherPriorityTaskWoken = pdFALSE;
+    AppEvent_t evt;
 
     if (EXTI_GetITStatus(EXTI_Line0) != RESET)
     {
@@ -202,10 +221,15 @@ void EXTI0_IRQHandler(void)
             if (now - s_k1_tick >= 20)       // 20ms 软件消抖
             {
                 s_k1_tick = now;
-                g_key_cmd = 1;
+                evt.type = APP_EVT_KEY1;
+                if (g_evt_queue != NULL)
+                {
+                    xQueueSendFromISR(g_evt_queue, &evt, &xHigherPriorityTaskWoken);
+                }
             }
         }
     }
+    portEND_SWITCHING_ISR(xHigherPriorityTaskWoken);
 }
 
 /**
@@ -214,6 +238,8 @@ void EXTI0_IRQHandler(void)
 void EXTI15_10_IRQHandler(void)
 {
     uint32_t now;
+    BaseType_t xHigherPriorityTaskWoken = pdFALSE;
+    AppEvent_t evt;
 
     if (EXTI_GetITStatus(EXTI_Line13) != RESET)
     {
@@ -224,10 +250,15 @@ void EXTI15_10_IRQHandler(void)
             if (now - s_k2_tick >= 20)
             {
                 s_k2_tick = now;
-                g_key_cmd = 2;
+                evt.type = APP_EVT_KEY2;
+                if (g_evt_queue != NULL)
+                {
+                    xQueueSendFromISR(g_evt_queue, &evt, &xHigherPriorityTaskWoken);
+                }
             }
         }
     }
+    portEND_SWITCHING_ISR(xHigherPriorityTaskWoken);
 }
 
 /******************************************************************************/

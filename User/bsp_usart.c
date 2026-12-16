@@ -1,7 +1,6 @@
 #include "bsp_usart.h"
 
-// 串口命令邮箱：中断只置位，具体动作由 main.c 主循环执行
-volatile uint8_t g_uart_cmd = 0;
+// 串口命令不再使用全局邮箱：RXNE 中断直接投递到 app_config.h 定义的事件队列
 
 // 串口1初始化 (PA9 TX, PA10 RX)
 void USART1_Config(void)
@@ -36,10 +35,10 @@ void USART1_Config(void)
     // 5. 使能串口
     USART_Cmd(USART1, ENABLE);
 
-    // 6. 接收中断 RXNE
+    // 6. 接收中断 RXNE（FreeRTOS 下须 >= configLIBRARY_MAX_SYSCALL_INTERRUPT_PRIORITY）
     NVIC_InitStructure.NVIC_IRQChannel = USART1_IRQn;
-    NVIC_InitStructure.NVIC_IRQChannelPreemptionPriority = 1;
-    NVIC_InitStructure.NVIC_IRQChannelSubPriority = 1;
+    NVIC_InitStructure.NVIC_IRQChannelPreemptionPriority = 6;
+    NVIC_InitStructure.NVIC_IRQChannelSubPriority = 0;
     NVIC_InitStructure.NVIC_IRQChannelCmd = ENABLE;
     NVIC_Init(&NVIC_InitStructure);
 
