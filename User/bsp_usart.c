@@ -46,16 +46,28 @@ void USART1_Config(void)
     USART_ITConfig(USART1, USART_IT_RXNE, ENABLE);
 }
 
-// 单字符发送函数（轮询方式，一次只发一个字符）
+// 等待 TXE 的最大循环次数，避免串口未就绪时死等（参数/状态边界检查）
+#define USART_TX_TIMEOUT   0xFFFFu
+
+// 单字符发送：先判断发送数据寄存器为空(TXE)，再写 DR
 void USART_SendChar(uint8_t ch)
 {
-    USART_SendData(USART1, ch);
-    while (USART_GetFlagStatus(USART1, USART_FLAG_TXE) == RESET);
+    uint32_t timeout = USART_TX_TIMEOUT;
+
+    while ((USART_GetFlagStatus(USART1, USART_FLAG_TXE) == RESET) && (timeout != 0))
+    {
+        timeout--;
+    }
+    if (timeout == 0) return;          // 发送缓冲区一直非空，放弃本次发送
+
+    USART_SendData(USART1, (uint16_t)ch);
 }
 
-// 发送字符串：逐个字符调用 USART_SendChar
+// 发送字符串：先做空指针边界检查，再逐字符调用 USART_SendChar
 void USART_SendString(char *str)
 {
+    if (str == 0) return;
+
     while (*str != '\0')
     {
         USART_SendChar((uint8_t)*str);

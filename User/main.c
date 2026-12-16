@@ -16,6 +16,9 @@
  * 保留原有功能：
  *   SysTick 1ms 中断时基 + 500ms 红绿自动转换（上电默认开，打印 RED/GREEN）
  *   K1 暂停/继续红绿转换，K2 蜂鸣器 SOS，reset 字符串回显
+ * 按键已改为 EXTI 外部中断（下降沿触发 + NVIC），由
+ * stm32f10x_it.c 的 EXTI0_IRQHandler / EXTI15_10_IRQHandler 置 g_key_cmd，
+ * 主循环取走执行，不再使用 KEY_Scan() 轮询。
  * 说明：发 1/2 会暂停 500ms 自动转换，保证红灯状态不被覆盖；按 K1 可恢复。
  *       发 3/4 会接管蜂鸣器（停 SOS），按 K2 可恢复 SOS。
  * 新增：DHT11 温湿度（PE6 单总线），每 2.5s 采样并打印 TEMP / HUMI。
@@ -55,7 +58,7 @@ int main(void)
     Delay_Init();    // SysTick 1ms 中断时基
     BEEP_Init();     // PA8，高电平响
     LED_Init();
-    KEY_Init();
+    KEY_EXTI_Init();  // EXTI 外部中断 + NVIC（K1/K2）
     USART1_Config(); // 115200 8-N-1，RXNE 中断
     DHT11_Init();    // PE6 单总线，空闲释放为高
 
@@ -112,8 +115,9 @@ int main(void)
             }
         }
 
-        // ---------------- 按键 ----------------
-        key = KEY_Scan();
+        // ---------------- 按键（EXTI 中断邮箱，主循环消费） ----------------
+        key = g_key_cmd;
+        if (key != 0) g_key_cmd = 0;   // 取走事件，避免重复执行
 
         if (key == 1) // K1: 暂停 / 继续红绿灯转换
         {

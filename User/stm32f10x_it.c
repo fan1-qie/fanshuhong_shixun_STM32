@@ -27,8 +27,10 @@
 #include "stm32f10x_it.h"
 #include "bsp_usart.h"
 #include "bsp_systick.h"
+#include "bsp_key.h"
 
 /* 中断版本：1ms 时基由 SysTick_Handler + SysTick_Increment() 维护 */
+/* 按键改为 EXTI 外部中断：EXTI0_IRQHandler / EXTI15_10_IRQHandler */
 
 /** @addtogroup STM32F10x_StdPeriph_Template
   * @{
@@ -177,6 +179,49 @@ void USART1_IRQHandler(void)
     }
 }
 
+
+/* 按键 EXTI 消抖时间戳：用 SysTick 1ms 时基，中断里非阻塞过滤机械抖动 */
+static uint32_t s_k1_tick = 0;
+static uint32_t s_k2_tick = 0;
+
+/**
+  * @brief  K1(PA0) -> EXTI_Line0 外部中断服务函数
+  *         中断里只清标志 + 置事件邮箱，不做 printf / GPIO 等耗时操作
+  */
+void EXTI0_IRQHandler(void)
+{
+    uint32_t now;
+
+    if (EXTI_GetITStatus(EXTI_Line0) != RESET)
+    {
+        EXTI_ClearITPendingBit(EXTI_Line0);   // 必须清挂起位，否则反复进中断
+        now = Get_Tick();
+        if (now - s_k1_tick >= 20)           // 20ms 软件消抖
+        {
+            s_k1_tick = now;
+            g_key_cmd = 1;
+        }
+    }
+}
+
+/**
+  * @brief  K2(PC13) -> EXTI_Line13 外部中断服务函数（共用 EXTI15_10 通道）
+  */
+void EXTI15_10_IRQHandler(void)
+{
+    uint32_t now;
+
+    if (EXTI_GetITStatus(EXTI_Line13) != RESET)
+    {
+        EXTI_ClearITPendingBit(EXTI_Line13);
+        now = Get_Tick();
+        if (now - s_k2_tick >= 20)
+        {
+            s_k2_tick = now;
+            g_key_cmd = 2;
+        }
+    }
+}
 
 /******************************************************************************/
 /*                 STM32F10x Peripherals Interrupt Handlers                   */

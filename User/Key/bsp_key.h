@@ -3,7 +3,11 @@
 
 #include "stm32f10x.h"
 
-void KEY_Init(void);
-uint8_t KEY_Scan(void); // 返回 0:无按键, 1:K1按下, 2:K2按下
+// 按键事件邮箱：由 EXTI 中断服务函数置位，主循环取走并清零
+// 0 = 无按键，1 = K1(PA0)，2 = K2(PC13)
+extern volatile uint8_t g_key_cmd;
+
+// 配置 EXTI 外部中断 + NVIC（取代原来的 KEY_Scan 轮询）
+void KEY_EXTI_Init(void);
 
 #endif

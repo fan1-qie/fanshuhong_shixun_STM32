@@ -9,6 +9,10 @@ Listing/
 *.dep
 *.lnp
 *.map
+*.sct
+*.lst
+*.htm
+*build_log*
 *.bak
 
 # Keil 本地/个人界面配置
