@@ -1,0 +1,21 @@
+# Keil 编译产物与中间文件
+Output/
+Listing/
+*.axf
+*.hex
+*.o
+*.crf
+*.d
+*.dep
+*.lnp
+*.map
+*.bak
+
+# Keil 本地/个人界面配置
+*.uvoptx
+*.uvguix.*
+
+# 截图等非源码资料
+*.png
+*.jpg
+*.jpeg

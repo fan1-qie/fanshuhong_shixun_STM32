@@ -4,6 +4,7 @@
 #include "bsp_led.h"
 #include "bsp_key.h"
 #include "bsp_usart.h"
+#include "bsp_dht11.h"
 
 /*
  * 串口命令控制版（115200 8-N-1，USART1 RXNE 中断接收）
@@ -17,9 +18,11 @@
  *   K1 暂停/继续红绿转换，K2 蜂鸣器 SOS，reset 字符串回显
  * 说明：发 1/2 会暂停 500ms 自动转换，保证红灯状态不被覆盖；按 K1 可恢复。
  *       发 3/4 会接管蜂鸣器（停 SOS），按 K2 可恢复 SOS。
+ * 新增：DHT11 温湿度（PE6 单总线），每 2.5s 采样并打印 TEMP / HUMI。
  */
 
 #define TRAFFIC_PERIOD_MS   500
+#define DHT11_PERIOD_MS     2500   // 说明书要求两次读取间隔 >= 2s
 
 // SOS 摩斯序列表：{是否鸣叫, 持续毫秒数}
 typedef struct {
@@ -44,6 +47,9 @@ int main(void)
     uint8_t beep_manual = 0;              // 串口命令接管蜂鸣器，主循环不再改动它
     uint8_t step_index = 0;              // SOS 序列索引
     uint32_t step_start_tick = 0;        // 当前 SOS 步起始时间
+    uint32_t last_dht_tick = 0;          // 上次 DHT11 采样时刻
+    uint8_t hi, hd, ti, td;              // 湿度整数/小数，温度整数/小数
+    uint8_t dht_ret;
 
     // 1. 初始化硬件
     Delay_Init();    // SysTick 1ms 中断时基
@@ -51,9 +57,11 @@ int main(void)
     LED_Init();
     KEY_Init();
     USART1_Config(); // 115200 8-N-1，RXNE 中断
+    DHT11_Init();    // PE6 单总线，空闲释放为高
 
     // 2. 上电提示 + 初始红灯
     printf("reset\r\n");
+    printf("DHT11: PE6, sampling every 2.5s\r\n");
     LED_Red();
     printf("RED\r\n");
     last_switch_tick = Get_Tick();
@@ -136,6 +144,25 @@ int main(void)
         }
 
         now = Get_Tick();
+
+        // ---------------- DHT11 室内温湿度（>=2s 采样一次） ----------------
+        if (now - last_dht_tick >= DHT11_PERIOD_MS)
+        {
+            last_dht_tick = now;
+            dht_ret = DHT11_Read(&hi, &hd, &ti, &td);
+            if (dht_ret == DHT11_OK)
+            {
+                printf("TEMP: %d.%d C, HUMI: %d.%d %%RH\r\n", ti, td, hi, hd);
+            }
+            else if (dht_ret == DHT11_ERR_NO_RESPONSE)
+            {
+                printf("DHT11: NO RESPONSE (check PE6 wiring)\r\n");
+            }
+            else
+            {
+                printf("DHT11: CHECKSUM ERROR\r\n");
+            }
+        }
 
         // ---------------- SysTick 500ms 红绿灯转换 ----------------
         if (traffic_enable && (now - last_switch_tick) >= TRAFFIC_PERIOD_MS)
