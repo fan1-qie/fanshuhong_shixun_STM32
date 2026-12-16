@@ -36,7 +36,7 @@ int main(void)
 
     printf("reset\r\n");
 
-    ret = xTaskCreate(Task_Main, "MainMgr", 256, NULL, 5, NULL);
+    ret = xTaskCreate(Task_Main, "MainMgr", 320, NULL, 5, NULL);
     configASSERT(ret == pdPASS);
     (void)ret;
 

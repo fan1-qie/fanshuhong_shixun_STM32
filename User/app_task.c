@@ -37,15 +37,15 @@ static void AppTaskCreate(void)
 {
     BaseType_t ret;
 
-    ret = xTaskCreate(LED_Task,   "LED",   128, NULL, 3, &g_task[IDX_LED]);
+    ret = xTaskCreate(LED_Task,   "LED",   192, NULL, 3, &g_task[IDX_LED]);
     configASSERT(ret == pdPASS);
-    ret = xTaskCreate(BEEP_Task,  "BEEP",  128, NULL, 3, &g_task[IDX_BEEP]);
+    ret = xTaskCreate(BEEP_Task,  "BEEP",  192, NULL, 3, &g_task[IDX_BEEP]);
     configASSERT(ret == pdPASS);
-    ret = xTaskCreate(KEY_Task,   "KEY",   128, NULL, 4, &g_task[IDX_KEY]);
+    ret = xTaskCreate(KEY_Task,   "KEY",   256, NULL, 4, &g_task[IDX_KEY]);
     configASSERT(ret == pdPASS);
-    ret = xTaskCreate(IRQ_Task,   "IRQ",   160, NULL, 4, &g_task[IDX_IRQ]);
+    ret = xTaskCreate(IRQ_Task,   "IRQ",   256, NULL, 4, &g_task[IDX_IRQ]);
     configASSERT(ret == pdPASS);
-    ret = xTaskCreate(DHT11_Task, "DHT11", 192, NULL, 2, &g_task[IDX_DHT11]);
+    ret = xTaskCreate(DHT11_Task, "DHT11", 256, NULL, 2, &g_task[IDX_DHT11]);
     configASSERT(ret == pdPASS);
     (void)ret;
 }
