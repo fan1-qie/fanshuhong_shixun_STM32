@@ -8,11 +8,14 @@
 #include "bsp_mpu6050.h"
 #include "bsp_systick.h"
 
-/* Approximate 5 us at 72 MHz: one I2C bit period (~100 kHz) */
+/* About 5 us per half bit at 72 MHz -> I2C bus near 100 kHz.
+ * The former 20 iterations gave roughly 1 us (near 500 kHz), which is above
+ * the MPU6050 limit and produced corrupted (all-zero / -32768) reads while
+ * the board was moving. */
 static void MPU6050_Delay(void)
 {
     volatile uint8_t i;
-    for (i = 0; i < 20; i++)
+    for (i = 0; i < 100; i++)
     {
         ;
     }

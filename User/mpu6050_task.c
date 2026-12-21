@@ -47,13 +47,26 @@ void MPU6050_Task(void *arg)
 
     for (;;)
     {
-        if (MPU6050_ReadAccel(&ax, &ay, &az))
+        uint8_t ok = MPU6050_ReadAccel(&ax, &ay, &az);
+
+        if (ok)
         {
             /* |vector| for +/-2 g: ~16384 at rest, grows when shaken */
             magnitude = (int32_t)sqrt((double)ax * ax +
                                       (double)ay * ay +
                                       (double)az * az);
 
+            /* Reject corrupted I2C frames: all-zero axes or a magnitude far
+             * outside the physical range of a +/-2 g accelerometer. */
+            if ((magnitude < 2000) ||
+                (ax == -32768) || (ay == -32768) || (az == -32768))
+            {
+                ok = 0;
+            }
+        }
+
+        if (ok)
+        {
             /* Slowly follow gravity to form a dynamic baseline */
             baseline += (magnitude - baseline) / 32;
 
@@ -75,8 +88,20 @@ void MPU6050_Task(void *arg)
                     LOG(buf);
                 }
             }
-            sample_count++;
         }
+
+        /* One diagnostic line per second: proves I2C liveness even when the
+         * sensor is absent, and shows the raw accelerometer values. */
+        sample_count++;
+        if ((sample_count % 50) == 0)
+        {
+            sprintf(buf, "MPU: id=0x%02X ok=%u ax=%d ay=%d az=%d mag=%ld steps=%u\r\n",
+                    (unsigned int)id, (unsigned int)ok,
+                    (int)ax, (int)ay, (int)az,
+                    (long)magnitude, (unsigned int)g_steps);
+            LOG(buf);
+        }
+
         vTaskDelay(pdMS_TO_TICKS(STEP_SAMPLE_MS));
     }
 }
