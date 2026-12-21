@@ -14,7 +14,7 @@ volatile uint32_t g_cnt_usart = 0;
 volatile uint32_t g_cnt_exti  = 0;
 
 static SemaphoreHandle_t g_print_mux = NULL;
-static const char *const g_task_name[TASK_CNT] = { "LED", "BEEP", "KEY", "IRQ", "DHT11", "LCDTOUCH" };
+static const char *const g_task_name[TASK_CNT] = { "LED", "BEEP", "KEY", "IRQ", "DHT11", "LCDTOUCH", "MPU6050" };
 
 /* USART1 is shared by all tasks, so printing must be serialized */
 void LOG(const char *s)
@@ -50,6 +50,8 @@ static void AppTaskCreate(void)
     configASSERT(ret == pdPASS);
     ret = xTaskCreate(LCD_Touch_Task, "LCDTOUCH", 384, NULL, 3, &g_task[IDX_LCDTOUCH]);
     configASSERT(ret == pdPASS);
+    ret = xTaskCreate(MPU6050_Task, "MPU6050", 256, NULL, 3, &g_task[IDX_MPU6050]);
+    configASSERT(ret == pdPASS);
     (void)ret;
 }
 
@@ -67,7 +69,7 @@ void Task_Main(void *arg)
     vQueueAddToRegistry(g_evt_queue, "EvtQueue");
 
     AppTaskCreate();
-    LOG("\r\nFreeRTOS V10.4.6: MainMgr + 6 tasks (LED/BEEP/KEY/IRQ/DHT11/LCDTOUCH)\r\n");
+    LOG("\r\nFreeRTOS V10.4.6: MainMgr + 7 tasks (LED/BEEP/KEY/IRQ/DHT11/LCDTOUCH/MPU6050)\r\n");
 
     for (;;)
     {

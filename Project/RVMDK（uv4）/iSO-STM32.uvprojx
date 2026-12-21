@@ -369,7 +369,7 @@
               <MiscControls></MiscControls>
               <Define>STM32F10X_HD, USE_STDPERIPH_DRIVER</Define>
               <Undefine></Undefine>
-              <IncludePath>..\..\Libraries\CMSIS;..\..\User;..\..\Libraries\FWlib\inc;..\..\User\Led;..\..\User\SysTick;..\..\User\Key;..\..\User\beep;..\..\FreeRTOS\include;..\..\FreeRTOS\port;..\..\User\Lcd;..\..\User\Touch</IncludePath>
+              <IncludePath>..\..\Libraries\CMSIS;..\..\User;..\..\Libraries\FWlib\inc;..\..\User\Led;..\..\User\SysTick;..\..\User\Key;..\..\User\beep;..\..\FreeRTOS\include;..\..\FreeRTOS\port;..\..\User\Lcd;..\..\User\Touch;..\..\User\Mpu6050</IncludePath>
             </VariousControls>
           </Cads>
           <Aads>
@@ -542,6 +542,11 @@
               <FileType>1</FileType>
               <FilePath>..\..\User\lcd_touch_task.c</FilePath>
             </File>
+            <File>
+              <FileName>mpu6050_task.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\User\mpu6050_task.c</FilePath>
+            </File>
           </Files>
         </Group>
         <Group>
@@ -691,6 +696,21 @@
               <FileName>bsp_xpt2046_lcd.h</FileName>
               <FileType>5</FileType>
               <FilePath>..\..\User\Touch\bsp_xpt2046_lcd.h</FilePath>
+            </File>
+          </Files>
+        </Group>
+        <Group>
+          <GroupName>MPU6050</GroupName>
+          <Files>
+            <File>
+              <FileName>bsp_mpu6050.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\User\Mpu6050\bsp_mpu6050.c</FilePath>
+            </File>
+            <File>
+              <FileName>bsp_mpu6050.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>..\..\User\Mpu6050\bsp_mpu6050.h</FilePath>
             </File>
           </Files>
         </Group>

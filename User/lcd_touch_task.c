@@ -45,8 +45,8 @@ static void UI_BackgroundAll(void)
 /* On-screen button: one press requests one fresh DHT11 sample */
 #define BTN_X1  112
 #define BTN_X2  224
-#define BTN_Y1  286
-#define BTN_Y2  316
+#define BTN_Y1  293
+#define BTN_Y2  319
 
 static void UI_DrawButton(uint8_t pressed)
 {
@@ -57,7 +57,7 @@ static void UI_DrawButton(uint8_t pressed)
     ILI9341_FillRect(BTN_X1, BTN_Y2 - 2, BTN_X2 - BTN_X1, 2, LCD_WHITE);
     ILI9341_FillRect(BTN_X1, BTN_Y1, 2, BTN_Y2 - BTN_Y1, LCD_WHITE);
     ILI9341_FillRect(BTN_X2 - 2, BTN_Y1, 2, BTN_Y2 - BTN_Y1, LCD_WHITE);
-    ILI9341_DrawString(136, 293, "Update >", LCD_BLACK, fill);
+    ILI9341_DrawString(136, 300, "Update >", LCD_BLACK, fill);
 }
 
 static void UI_Refresh(uint8_t pen)
@@ -65,7 +65,7 @@ static void UI_Refresh(uint8_t pen)
     char line[48];
     uint32_t sec;
 
-    ILI9341_DrawString(8, 12, "Smart Band - Task11", LCD_WHITE, UI_Background(12));
+    ILI9341_DrawString(8, 12, "Smart Band - MPU6050", LCD_WHITE, UI_Background(12));
 
     sprintf(line, "Temp : %03u C", (unsigned int)g_temp_int);
     ILI9341_DrawString2X(24, 40, line, LCD_CYAN, UI_Background(40));
@@ -73,20 +73,24 @@ static void UI_Refresh(uint8_t pen)
     sprintf(line, "Humi : %03u %%", (unsigned int)g_humi_int);
     ILI9341_DrawString2X(24, 80, line, LCD_YELLOW, UI_Background(80));
 
+    /* Step count from the MPU6050 accelerometer (large amber digits) */
+    sprintf(line, "Step : %06u", (unsigned int)g_steps);
+    ILI9341_DrawString2X(24, 120, line, LCD_ORANGE, UI_Background(120));
+
     sec = xTaskGetTickCount() / configTICK_RATE_HZ;
     sprintf(line, "Run : %06lu s", (unsigned long)sec);
-    ILI9341_DrawString2X(8, 120, line, LCD_GREEN, UI_Background(120));
+    ILI9341_DrawString2X(8, 160, line, LCD_GREEN, UI_Background(160));
 
-    ILI9341_DrawString2X(24, 166, g_dht_ok ? "Sensor OK" : "Sensor ERR",
-                         LCD_GREEN, UI_Background(166));
-    ILI9341_DrawString2X(24, 204, "[TOUCH DIAG]", LCD_MAGENTA, UI_Background(204));
+    ILI9341_DrawString2X(24, 200, g_dht_ok ? "Sensor OK" : "Sensor ERR",
+                         LCD_GREEN, UI_Background(200));
+    ILI9341_DrawString2X(24, 236, "[TOUCH DIAG]", LCD_MAGENTA, UI_Background(236));
 
-    sprintf(line, "PEN:%u CAL:1 X:%u Y:%u",
+    sprintf(line, "PEN:%u X:%u Y:%u",
             (unsigned int)pen, (unsigned int)s_x, (unsigned int)s_y);
-    ILI9341_DrawString(8, 242, line, LCD_WHITE, UI_Background(242));
+    ILI9341_DrawString(8, 262, line, LCD_WHITE, UI_Background(262));
 
     sprintf(line, "ADX:%u ADY:%u", (unsigned int)s_adx, (unsigned int)s_ady);
-    ILI9341_DrawString(8, 262, line, LCD_YELLOW, UI_Background(262));
+    ILI9341_DrawString(8, 280, line, LCD_YELLOW, UI_Background(280));
 }
 
 void LCD_Touch_Task(void *arg)
@@ -177,9 +181,7 @@ void LCD_Touch_Task(void *arg)
                 hit_x = ((x >= BTN_X1) && (x <= BTN_X2)) ||
                         ((x >= (LCD_WIDTH - 1U - BTN_X2)) &&
                          (x <= (LCD_WIDTH - 1U - BTN_X1)));
-                hit_y = ((y >= BTN_Y1) && (y <= BTN_Y2)) ||
-                        ((y >= (LCD_HEIGHT - 1U - BTN_Y2)) &&
-                         (y <= (LCD_HEIGHT - 1U - BTN_Y1)));
+                hit_y = ((y >= BTN_Y1) && (y <= BTN_Y2)) ? 1 : 0;
 
                 sprintf(buf, "TCH: x=%u y=%u adx=%u ady=%u hit=%u%u\r\n",
                         (unsigned int)x, (unsigned int)y,

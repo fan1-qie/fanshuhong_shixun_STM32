@@ -1,0 +1,82 @@
+/**
+ * @file    mpu6050_task.c
+ * @brief   FreeRTOS task: read the MPU6050 accelerometer and count steps.
+ * @note    Simple shake/step detection, no gait recognition required:
+ *          the magnitude of the 3-axis acceleration vector is compared with
+ *          a slow baseline. A rising edge above the threshold counts one
+ *          step, with a refractory period to reject bounce. The shared
+ *          g_steps counter is displayed on the LCD panel.
+ */
+#include "app_config.h"
+#include "bsp_mpu6050.h"
+#include <stdio.h>
+#include <math.h>
+
+/* step detector tuning */
+#define STEP_SAMPLE_MS     20      /* 50 Hz sampling */
+#define STEP_THRESHOLD     350     /* magnitude delta above baseline (LSB) */
+#define STEP_REFRACTORY_MS 250     /* minimum gap between two counted steps */
+
+volatile uint32_t g_steps = 0;      /* shared with the LCD panel */
+
+void MPU6050_Task(void *arg)
+{
+    int16_t ax, ay, az;
+    int32_t magnitude;
+    int32_t baseline;
+    int32_t delta;
+    uint8_t id;
+    uint8_t above;
+    uint8_t prev_above;
+    uint32_t last_step;
+    uint32_t now;
+    uint32_t sample_count;
+    char buf[96];
+
+    (void)arg;
+
+    id = MPU6050_ReadID();
+    sprintf(buf, "MPU6050: WHO_AM_I=0x%02X\r\n", (unsigned int)id);
+    LOG(buf);
+
+    baseline    = 16384;   /* ~1 g on a flat, stationary board */
+    above       = 0;
+    prev_above  = 0;
+    last_step   = 0;
+    sample_count = 0;
+
+    for (;;)
+    {
+        if (MPU6050_ReadAccel(&ax, &ay, &az))
+        {
+            /* |vector| for +/-2 g: ~16384 at rest, grows when shaken */
+            magnitude = (int32_t)sqrt((double)ax * ax +
+                                      (double)ay * ay +
+                                      (double)az * az);
+
+            /* Slowly follow gravity to form a dynamic baseline */
+            baseline += (magnitude - baseline) / 32;
+
+            delta = magnitude - baseline;
+            prev_above = above;
+            above = (delta > STEP_THRESHOLD) ? 1 : 0;
+
+            /* Rising edge: one step, but respect the refractory period */
+            if (above && !prev_above)
+            {
+                now = xTaskGetTickCount();
+                if ((now - last_step) >= pdMS_TO_TICKS(STEP_REFRACTORY_MS))
+                {
+                    g_steps++;
+                    last_step = now;
+                    sprintf(buf, "STEP: n=%u ax=%d ay=%d az=%d mag=%ld\r\n",
+                            (unsigned int)g_steps, (int)ax, (int)ay, (int)az,
+                            (long)magnitude);
+                    LOG(buf);
+                }
+            }
+            sample_count++;
+        }
+        vTaskDelay(pdMS_TO_TICKS(STEP_SAMPLE_MS));
+    }
+}

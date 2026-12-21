@@ -40,14 +40,15 @@ typedef struct {
 #define NOTIFY_SOS_ON           0x31
 #define NOTIFY_SOS_OFF          0x32
 
-#define TASK_CNT    6
+#define TASK_CNT    7
 enum {
     IDX_LED = 0,
     IDX_BEEP,
     IDX_KEY,
     IDX_IRQ,
     IDX_DHT11,
-    IDX_LCDTOUCH
+    IDX_LCDTOUCH,
+    IDX_MPU6050
 };
 
 /* Interrupt event queue (used by the ISRs in stm32f10x_it.c) */
@@ -63,6 +64,9 @@ extern volatile uint8_t g_humi_int;
 extern volatile uint8_t g_humi_dec;
 extern volatile uint8_t g_dht_ok;
 
+/* Step counter produced by the MPU6050 task, shown on the LCD panel */
+extern volatile uint32_t g_steps;
+
 void LOG(const char *s);                     /* Mutex-protected UART print */
 void Notify(uint8_t idx, uint32_t value);    /* Send a notification to a worker task */
 
@@ -73,6 +77,7 @@ void KEY_Task(void *arg);
 void IRQ_Task(void *arg);
 void DHT11_Task(void *arg);
 void LCD_Touch_Task(void *arg);
+void MPU6050_Task(void *arg);
 void Task_Main(void *arg);
 
 #endif /* __APP_CONFIG_H */
