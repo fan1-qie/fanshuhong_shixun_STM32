@@ -38,6 +38,7 @@
 #define MPU6050_REG_WHO_AM_I    0x75
 
 void     MPU6050_Init(void);
+void     MPU6050_Recover(void);
 uint8_t  MPU6050_ReadID(void);
 uint8_t  MPU6050_ReadAccel(int16_t *ax, int16_t *ay, int16_t *az);
 

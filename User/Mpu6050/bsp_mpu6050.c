@@ -242,6 +242,25 @@ void MPU6050_Init(void)
     MPU6050_WriteReg(MPU6050_REG_ACCEL_CONFIG, 0x00);
 }
 
+/* Recover a stuck I2C bus: clock SCL manually so a slave holding SDA low
+ * finishes its transfer, then re-initialize the device registers. */
+void MPU6050_Recover(void)
+{
+    uint8_t i;
+
+    MPU6050_SDA_Output();
+    MPU6050_SDA_HIGH();
+    for (i = 0; i < 9; i++)
+    {
+        MPU6050_SCL_LOW();
+        MPU6050_Delay();
+        MPU6050_SCL_HIGH();
+        MPU6050_Delay();
+    }
+    MPU6050_I2C_Stop();
+    MPU6050_Init();
+}
+
 uint8_t MPU6050_ReadID(void)
 {
     return MPU6050_ReadReg(MPU6050_REG_WHO_AM_I);

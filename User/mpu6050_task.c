@@ -31,6 +31,7 @@ void MPU6050_Task(void *arg)
     uint32_t last_step;
     uint32_t now;
     uint32_t sample_count;
+    uint32_t fail_count;
     char buf[96];
 
     (void)arg;
@@ -44,6 +45,7 @@ void MPU6050_Task(void *arg)
     prev_above  = 0;
     last_step   = 0;
     sample_count = 0;
+    fail_count  = 0;
 
     for (;;)
     {
@@ -62,6 +64,24 @@ void MPU6050_Task(void *arg)
                 (ax == -32768) || (ay == -32768) || (az == -32768))
             {
                 ok = 0;
+            }
+        }
+
+        /* Recover the bus if readings stay invalid for ~1 second (50 samples).
+         * A bit-banged I2C line can latch low after a glitch; clocking SCL
+         * nine times frees the slave and MPU6050_Init() restores registers. */
+        if (ok)
+        {
+            fail_count = 0;
+        }
+        else
+        {
+            fail_count++;
+            if (fail_count >= 50)
+            {
+                MPU6050_Recover();
+                fail_count = 0;
+                LOG("\r\nMPU: bus recovered, re-initialized\r\n");
             }
         }
 
@@ -95,6 +115,7 @@ void MPU6050_Task(void *arg)
         sample_count++;
         if ((sample_count % 50) == 0)
         {
+            id = MPU6050_ReadID();  /* live read: 0x68 = bus healthy, 0x00 = stuck */
             sprintf(buf, "MPU: id=0x%02X ok=%u ax=%d ay=%d az=%d mag=%ld steps=%u\r\n",
                     (unsigned int)id, (unsigned int)ok,
                     (int)ax, (int)ay, (int)az,
