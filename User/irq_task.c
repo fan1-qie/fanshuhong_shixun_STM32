@@ -1,8 +1,8 @@
 /**
  * @file    irq_task.c
- * @brief   中断子任务：消费 g_evt_queue，把中断事件分发到 LED/BEEP/KEY 任务
- * @note    USART1 RXNE、EXTI0、EXTI15_10 三个中断只投递队列，本任务统一分发，
- *          中断服务函数里不做 GPIO / printf 等耗时操作。
+ * @brief   IRQ task: consume g_evt_queue and dispatch events to the LED/BEEP/KEY tasks
+ * @note    USART1 RXNE, EXTI0 and EXTI15_10 only post to the queue; this task dispatches them,
+ *          so no slow GPIO or printf work is done inside an ISR.
  */
 #include "app_config.h"
 
@@ -14,7 +14,7 @@ void IRQ_Task(void *arg)
 
     for (;;)
     {
-        /* 阻塞等消息；无消息时本任务处于阻塞态，不占 CPU */
+        /* Block waiting for a message; the task consumes no CPU while idle */
         if (xQueueReceive(g_evt_queue, &evt, portMAX_DELAY) == pdTRUE)
         {
             switch (evt.type)
@@ -46,6 +46,16 @@ void IRQ_Task(void *arg)
                 g_cnt_usart++;
                 Notify(IDX_BEEP, NOTIFY_CMD4);
                 LOG("\r\nCMD4: BEEP OFF\r\n");
+                break;
+            case APP_EVT_CMD5:
+                g_cnt_usart++;
+                Notify(IDX_LCDTOUCH, NOTIFY_SELFTEST);
+                LOG("\r\nCMD5: LCD / TOUCH SELF TEST\r\n");
+                break;
+            case APP_EVT_CMD6:
+                g_cnt_usart++;
+                Notify(IDX_LCDTOUCH, NOTIFY_DIAG);
+                LOG("\r\nCMD6: LCD / TOUCH DIAGNOSTIC\r\n");
                 break;
             default:
                 break;

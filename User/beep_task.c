@@ -1,8 +1,8 @@
 /**
  * @file    beep_task.c
- * @brief   蜂鸣器子任务：SOS 状态机，K2 / CMD3 / CMD4 事件驱动
- * @note    【队列/通知教学点】任务不轮询按键状态，xTaskNotifyWait 阻塞等待，
- *          没消息时处于阻塞态、不占 CPU，这是 RTOS 与裸机轮询的本质差别。
+ * @brief   Buzzer task: SOS state machine driven by K2 / CMD3 / CMD4 events
+ * @note    Queue/notification demo: the task never polls keys; xTaskNotifyWait blocks,
+ *          so it consumes no CPU while idle - the key difference from bare-metal polling.
  */
 #include "app_config.h"
 #include "bsp_beep.h"
@@ -23,7 +23,7 @@ void BEEP_Task(void *arg)
 {
     uint32_t val;
     uint8_t sos_enable = 0;
-    uint8_t manual = 0;         /* 1 = CMD3/CMD4 接管 */
+    uint8_t manual = 0;         /* 1 = CMD3/CMD4 manual override */
     uint8_t step = 0;
     TickType_t wait;
 

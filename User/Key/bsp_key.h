@@ -3,10 +3,10 @@
 
 #include "stm32f10x.h"
 
-// 上电采样的按键松开电平：0=K1(PA0)，1=K2(PC13)，供中断判断边沿极性
+// Released key levels sampled at power-up: 0=K1(PA0), 1=K2(PC13); used for edge polarity
 extern volatile uint8_t g_key_idle_level[2];
 
-// 配置 EXTI 外部中断 + NVIC（取代原来的 KEY_Scan 轮询）
+// Configure EXTI interrupts + NVIC (replaces the old KEY_Scan polling)
 void KEY_EXTI_Init(void);
 
 #endif

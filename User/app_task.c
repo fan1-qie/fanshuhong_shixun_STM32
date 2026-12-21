@@ -1,7 +1,8 @@
 /**
  * @file    app_task.c
- * @brief   主管理任务 Task_Main：创建 IPC、用 AppTaskCreate() 建立 5 个功能子任务，
- *          之后周期性监控各任务状态与中断计数，实现「FreeRTOS 管理任务」。
+ * @brief   Main management task Task_Main: creates the IPC objects, calls
+ *          AppTaskCreate() to spawn the worker tasks, then periodically
+ *          reports task states and interrupt counters.
  */
 #include "app_config.h"
 #include <stdio.h>
@@ -13,9 +14,9 @@ volatile uint32_t g_cnt_usart = 0;
 volatile uint32_t g_cnt_exti  = 0;
 
 static SemaphoreHandle_t g_print_mux = NULL;
-static const char *const g_task_name[TASK_CNT] = { "LED", "BEEP", "KEY", "IRQ", "DHT11" };
+static const char *const g_task_name[TASK_CNT] = { "LED", "BEEP", "KEY", "IRQ", "DHT11", "LCDTOUCH" };
 
-/* 多任务共用 USART1，打印必须串行化 */
+/* USART1 is shared by all tasks, so printing must be serialized */
 void LOG(const char *s)
 {
     if (g_print_mux != NULL) xSemaphoreTake(g_print_mux, portMAX_DELAY);
@@ -23,7 +24,7 @@ void LOG(const char *s)
     if (g_print_mux != NULL) xSemaphoreGive(g_print_mux);
 }
 
-/* 给指定子任务发送覆盖式通知值 */
+/* Send an overwriting notification value to the given worker task */
 void Notify(uint8_t idx, uint32_t value)
 {
     if ((idx < TASK_CNT) && (g_task[idx] != NULL))
@@ -32,7 +33,7 @@ void Notify(uint8_t idx, uint32_t value)
     }
 }
 
-/* 对应样例工程工具栏里的 AppTaskCreate：统一创建 5 个功能子任务 */
+/* AppTaskCreate from the sample project: create all 6 worker tasks in one place */
 static void AppTaskCreate(void)
 {
     BaseType_t ret;
@@ -46,6 +47,8 @@ static void AppTaskCreate(void)
     ret = xTaskCreate(IRQ_Task,   "IRQ",   256, NULL, 4, &g_task[IDX_IRQ]);
     configASSERT(ret == pdPASS);
     ret = xTaskCreate(DHT11_Task, "DHT11", 256, NULL, 2, &g_task[IDX_DHT11]);
+    configASSERT(ret == pdPASS);
+    ret = xTaskCreate(LCD_Touch_Task, "LCDTOUCH", 384, NULL, 3, &g_task[IDX_LCDTOUCH]);
     configASSERT(ret == pdPASS);
     (void)ret;
 }
@@ -64,12 +67,12 @@ void Task_Main(void *arg)
     vQueueAddToRegistry(g_evt_queue, "EvtQueue");
 
     AppTaskCreate();
-    LOG("\r\nFreeRTOS V10.4.6: MainMgr + 5 tasks (LED/BEEP/KEY/IRQ/DHT11)\r\n");
+    LOG("\r\nFreeRTOS V10.4.6: MainMgr + 6 tasks (LED/BEEP/KEY/IRQ/DHT11/LCDTOUCH)\r\n");
 
     for (;;)
     {
         vTaskDelay(pdMS_TO_TICKS(5000));
-        /* 管理职责：上报 5 个子任务的状态、栈高水位、剩余堆和中断次数 */
+        /* Management duty: report worker states, stack high water marks, free heap and IRQ counts */
         for (i = 0; i < TASK_CNT; i++)
         {
             sprintf(buf, "MGR: %s state=%d stack_left=%u words\r\n",
@@ -84,7 +87,7 @@ void Task_Main(void *arg)
     }
 }
 
-/* FreeRTOS 钩子：栈溢出 / 堆分配失败时停机，便于定位 */
+/* FreeRTOS hooks: halt on stack overflow / heap allocation failure for easy debugging */
 void vApplicationStackOverflowHook(TaskHandle_t xTask, char *pcTaskName)
 {
     (void)xTask;

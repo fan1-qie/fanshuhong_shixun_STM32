@@ -8,7 +8,7 @@ void USART1_Config(void);
 void USART_SendChar(uint8_t ch);
 void USART_SendString(char *str);
 
-/* 串口命令邮箱：RXNE 中断写入，主循环读取后清零
-   '1' 红灯亮 / '2' 红灯灭 / '3' 蜂鸣器响 / '4' 蜂鸣器停，0=无待处理命令 */
+/* UART command mailbox: written by the RXNE ISR, read and cleared by the main loop.
+   '1' red LED on / '2' red LED off / '3' buzzer on / '4' buzzer off, 0 = no pending command */
 
 #endif

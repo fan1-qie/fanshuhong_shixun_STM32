@@ -1,7 +1,7 @@
 /**
  * @file    key_task.c
- * @brief   按键子任务：处理 K1/K2 事件，打印状态并通知 LED / BEEP 任务
- * @note    物理按键由 EXTI0 / EXTI15_10 中断投递事件队列，IRQ_Task 转发到本任务。
+ * @brief   Key task: handle K1/K2 events, print the state and notify the LED / BEEP tasks
+ * @note    EXTI0 / EXTI15_10 post key events and IRQ_Task forwards them to this task.
  */
 #include "app_config.h"
 #include <stdio.h>
@@ -17,7 +17,7 @@ void KEY_Task(void *arg)
 
     for (;;)
     {
-        /* 阻塞等消息；无消息时本任务不运行，CPU 完全让给其它任务 */
+        /* Block waiting for a message; the CPU is fully yielded to other tasks while idle */
         if (xTaskNotifyWait(0, 0xFFFFFFFFUL, &val, portMAX_DELAY) == pdTRUE)
         {
             if (val == NOTIFY_TRAFFIC_TOGGLE)

@@ -1,7 +1,7 @@
 #include "bsp_beep.h"
 
-/* 野火指南者开发板：蜂鸣器经跳线帽接在 PA8，高电平响、低电平停
-   PA8 同时复用为 TIM1_CH1 / USART1_CK，本工程未使用这两个功能 */
+/* Wildfire Zhinanzhe board: the buzzer is jumpered to PA8, active high,
+      PA8 is also TIM1_CH1 / USART1_CK, neither of which is used here */
 void BEEP_Init(void)
 {
     GPIO_InitTypeDef GPIO_InitStructure;

@@ -2,8 +2,8 @@
 #define FREERTOS_CONFIG_H
 
 /*-----------------------------------------------------------
- * FreeRTOS Kernel V10.4.6 配置（STM32F103ZE / Cortex-M3 / ARMCC5）
- * tick = 1ms，由 port.c 的 vPortSetupTimerInterrupt() 配置 SysTick
+ * FreeRTOS Kernel V10.4.6 configuration (STM32F103ZE / Cortex-M3 / ARMCC5)
+ * tick = 1 ms, configured by vPortSetupTimerInterrupt() in port.c
  *----------------------------------------------------------*/
 
 #include "stm32f10x.h"
@@ -12,10 +12,10 @@
 #define configUSE_IDLE_HOOK                     0
 #define configUSE_TICK_HOOK                     0
 #define configCPU_CLOCK_HZ                      ( ( unsigned long ) 72000000 )
-/* 不要定义 configSYSTICK_CLOCK_HZ：一旦定义，port.c 会把 portNVIC_SYSTICK_CLK_BIT 置 0，
- * SysTick 改用 HCLK/8(9MHz)，但仍按 72MHz 装载 72000 计数，tick 变成 8ms，
- * 所有 vTaskDelay / pdMS_TO_TICKS 周期被放大 8 倍；DHT11 的 SysTick->VAL 微秒延时也会失准。
- * 让 port.c 使用内核 72MHz 并设置 CLKSOURCE 位，才是真正的 1ms tick。 */
+/* Do NOT define configSYSTICK_CLOCK_HZ: port.c would clear portNVIC_SYSTICK_CLK_BIT,
+ * clock SysTick from HCLK/8 (9 MHz) while still loading 72000 for 72 MHz, so the tick becomes 8 ms,
+ * every vTaskDelay / pdMS_TO_TICKS period is stretched 8x and the DHT11 SysTick->VAL microsecond delay is wrong.
+ * Leaving port.c on the 72 MHz core clock with CLKSOURCE set gives a true 1 ms tick. */
 #define configTICK_RATE_HZ                      ( ( TickType_t ) 1000 )
 #define configMAX_PRIORITIES                    ( 8 )
 #define configMINIMAL_STACK_SIZE                ( ( unsigned short ) 128 )
@@ -37,13 +37,13 @@
 #define configUSE_CO_ROUTINES                   0
 #define configMAX_CO_ROUTINE_PRIORITIES         ( 2 )
 
-/* 软件定时器（本工程未用，保留标准配置） */
+/* Software timers (not used here, standard configuration kept) */
 #define configUSE_TIMERS                        0
 #define configTIMER_TASK_PRIORITY               ( 5 )
 #define configTIMER_QUEUE_LENGTH                5
 #define configTIMER_TASK_STACK_DEPTH             configMINIMAL_STACK_SIZE
 
-/* 需要用到的 API */
+/* Enabled kernel APIs */
 #define INCLUDE_vTaskPrioritySet                1
 #define INCLUDE_uxTaskPriorityGet               1
 #define INCLUDE_vTaskDelete                     1
@@ -57,15 +57,15 @@
 #define INCLUDE_pcTaskGetTaskName               1
 #define INCLUDE_eTaskGetState                   1
 
-/* Cortex-M3 中断优先级：只用高 4 位，故配置值须左移 4 位。
- * 中断优先级数值 >= 5 的外设中断才可调用 ...FromISR() API。 */
+/* Cortex-M3 interrupt priority: only the upper 4 bits are implemented, so values are shifted left by 4.
+ * Only peripheral IRQs with priority number >= 5 may call ...FromISR() APIs. */
 #define configLIBRARY_KERNEL_INTERRUPT_PRIORITY         15
 #define configLIBRARY_MAX_SYSCALL_INTERRUPT_PRIORITY    5
 #define configKERNEL_INTERRUPT_PRIORITY                 ( configLIBRARY_KERNEL_INTERRUPT_PRIORITY << 4 )
 #define configMAX_SYSCALL_INTERRUPT_PRIORITY            ( configLIBRARY_MAX_SYSCALL_INTERRUPT_PRIORITY << 4 )
 
-/* 让 port.c 的汇编异常服务函数接管启动文件里的 SVC / PendSV 向量。
- * SysTick_Handler 不映射：stm32f10x_it.c 里同时维护 BSP 的 1ms 计数与 FreeRTOS tick。 */
+/* Let the assembly exception handlers in port.c take over the SVC / PendSV vectors.
+ * SysTick_Handler is not remapped: stm32f10x_it.c keeps both the BSP 1 ms counter and the FreeRTOS tick. */
 #define vPortSVCHandler                         SVC_Handler
 #define xPortPendSVHandler                      PendSV_Handler
 

@@ -1,7 +1,7 @@
 /**
  * @file    led_task.c
- * @brief   LED 子任务：500ms 红绿自动转换（事件驱动 + tick 计时）
- * @note    由主任务 Task_Main 创建；K1/CMD1/CMD2 通过 xTaskNotify 送达。
+ * @brief   LED task: automatic red/green switching every 500 ms (event driven + tick timing)
+ * @note    Created by Task_Main; K1/CMD1/CMD2 arrive through xTaskNotify.
  */
 #include "app_config.h"
 #include <stdio.h>
@@ -11,8 +11,8 @@ void LED_Task(void *arg)
 {
     uint32_t val;
     uint8_t is_green = 0;
-    uint8_t traffic_enable = 1;   /* 上电默认开 */
-    uint8_t force = 0;            /* 0=自动 1=红灯常亮 2=全灭 */
+    uint8_t traffic_enable = 1;   /* Enabled by default at power-up */
+    uint8_t force = 0;            /* 0=auto 1=red always on 2=all off */
     TickType_t last;
     TickType_t now;
 
@@ -22,7 +22,7 @@ void LED_Task(void *arg)
 
     for (;;)
     {
-        /* 20ms 超时等通知：既能及时响应命令，又能用 tick 计时 */
+        /* Wait 20 ms for a notification: fast command response plus tick based timing */
         if (xTaskNotifyWait(0, 0xFFFFFFFFUL, &val, pdMS_TO_TICKS(20)) == pdTRUE)
         {
             switch (val)

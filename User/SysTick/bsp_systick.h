@@ -4,7 +4,7 @@
 #include "stm32f10x.h"
 
 void Delay_Init(void);
-void SysTick_Increment(void);  // SysTick 中断里累加毫秒
-uint32_t Get_Tick(void);       // 返回当前毫秒数
+void SysTick_Increment(void);  /* Increment the millisecond counter from the SysTick ISR */
+uint32_t Get_Tick(void);       /* Return the current millisecond count */
 
 #endif

@@ -33,9 +33,9 @@
 #include "queue.h"
 #include "app_config.h"
 
-/* FreeRTOS 接管调度后：SVC / PendSV 由 port.c 的 vPortSVCHandler /
- * xPortPendSVHandler（FreeRTOSConfig.h 里宏映射）实现，故本文件不再定义。
- * SysTick_Handler 同时维护 BSP 的 1ms 时基和 FreeRTOS 的 tick。 */
+/* Once FreeRTOS owns scheduling, vPortSVCHandler / xPortPendSVHandler in port.c
+ * provide SVC / PendSV (remapped in FreeRTOSConfig.h), so they are not defined here.
+ * SysTick_Handler maintains both the BSP 1 ms time base and the FreeRTOS tick. */
 extern void xPortSysTickHandler(void);
 
 /** @addtogroup STM32F10x_StdPeriph_Template
@@ -119,7 +119,7 @@ void UsageFault_Handler(void)
   * @param  None
   * @retval None
   */
-/* SVC_Handler 由 FreeRTOS/port/port.c 的 vPortSVCHandler 提供 */
+/* SVC_Handler is provided by vPortSVCHandler in FreeRTOS/port/port.c */
 
 /**
   * @brief  This function handles Debug Monitor exception.
@@ -135,7 +135,7 @@ void DebugMon_Handler(void)
   * @param  None
   * @retval None
   */
-/* PendSV_Handler 由 FreeRTOS/port/port.c 的 xPortPendSVHandler 提供 */
+/* PendSV_Handler is provided by xPortPendSVHandler in FreeRTOS/port/port.c */
 
 /**
   * @brief  This function handles SysTick Handler.
@@ -144,16 +144,16 @@ void DebugMon_Handler(void)
   */
 void SysTick_Handler(void)
 {
-    SysTick_Increment();     // BSP 1ms 时基（DHT11 us 延时/Get_Tick 使用）
-    /* 调度器启动前不能调用 xPortSysTickHandler（任务链表尚未初始化） */
+    SysTick_Increment();     /* BSP 1 ms time base (DHT11 us delay / Get_Tick) */
+    /* xPortSysTickHandler must not run before the scheduler starts (task lists not ready) */
     if (xTaskGetSchedulerState() != taskSCHEDULER_NOT_STARTED)
     {
-        xPortSysTickHandler();   // FreeRTOS 调度 tick（1ms）
+        xPortSysTickHandler();   /* FreeRTOS scheduling tick (1 ms) */
     }
 }
 
 /**
-  * @brief  USART1 RXNE 中断：收到一个字符立即原样发回电脑
+  * @brief  USART1 RXNE ISR: echo every received character back to the PC
   */
 void USART1_IRQHandler(void)
 {
@@ -165,11 +165,11 @@ void USART1_IRQHandler(void)
 
     if (USART_GetITStatus(USART1, USART_IT_RXNE) != RESET)
     {
-        ch = (uint8_t)USART_ReceiveData(USART1); // 读 DR 自动清除 RXNE 标志
-        USART_SendChar(ch);                    // 原样回显
+        ch = (uint8_t)USART_ReceiveData(USART1); /* Reading DR clears the RXNE flag */
+        USART_SendChar(ch);                    /* Echo the character */
 
-        /* 串口命令 1/2/3/4 不再写全局邮箱，改投递到 FreeRTOS 事件队列 */
-        if (ch >= '1' && ch <= '4')
+        /* UART commands 1/2/3/4/5/6 no longer use a global mailbox, they post to the FreeRTOS queue */
+        if (ch >= '1' && ch <= '6')
         {
             evt.type = APP_EVT_CMD1 + (ch - '1');
             if (g_evt_queue != NULL)
@@ -178,7 +178,7 @@ void USART1_IRQHandler(void)
             }
         }
 
-        // 兼容"点击 reset 发送 reset"：PC 发来字符串 reset 时追加回复
+        // Support the "click reset to send reset" feature: reply when the PC sends the string reset
         if (ch == rst_cmd[rst_idx])
         {
             rst_idx++;
@@ -197,13 +197,13 @@ void USART1_IRQHandler(void)
 }
 
 
-/* 按键 EXTI 消抖时间戳：用 SysTick 1ms 时基，中断里非阻塞过滤机械抖动 */
+/* Key EXTI debounce timestamps: non-blocking debounce with the SysTick 1 ms time base */
 static uint32_t s_k1_tick = 0;
 static uint32_t s_k2_tick = 0;
 
 /**
-  * @brief  K1(PA0) -> EXTI_Line0 外部中断服务函数
-  *         中断里只清标志 + 置事件邮箱，不做 printf / GPIO 等耗时操作
+  * @brief  K1(PA0) -> EXTI_Line0 external interrupt handler
+  *         Only clears the flag and posts an event; no slow printf / GPIO work in the ISR
   */
 void EXTI0_IRQHandler(void)
 {
@@ -213,12 +213,12 @@ void EXTI0_IRQHandler(void)
 
     if (EXTI_GetITStatus(EXTI_Line0) != RESET)
     {
-        EXTI_ClearITPendingBit(EXTI_Line0);   // 必须清挂起位，否则反复进中断
+        EXTI_ClearITPendingBit(EXTI_Line0);   /* Must clear the pending bit or the ISR repeats */
         now = Get_Tick();
-        /* 双边沿触发：只有电平偏离松手常态才算「按下」，松开的边沿直接丢弃 */
+        /* Both-edge trigger: an event is posted only when the level differs from the released state */
         if ((uint8_t)GPIO_ReadInputDataBit(GPIOA, GPIO_Pin_0) != g_key_idle_level[0])
         {
-            if (now - s_k1_tick >= 20)       // 20ms 软件消抖
+            if (now - s_k1_tick >= 20)       /* 20 ms software debounce */
             {
                 s_k1_tick = now;
                 evt.type = APP_EVT_KEY1;
@@ -233,7 +233,7 @@ void EXTI0_IRQHandler(void)
 }
 
 /**
-  * @brief  K2(PC13) -> EXTI_Line13 外部中断服务函数（共用 EXTI15_10 通道）
+  * @brief  K2(PC13) -> EXTI_Line13 external interrupt handler (shares the EXTI15_10 channel)
   */
 void EXTI15_10_IRQHandler(void)
 {
