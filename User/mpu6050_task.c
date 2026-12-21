@@ -58,10 +58,17 @@ void MPU6050_Task(void *arg)
                                       (double)ay * ay +
                                       (double)az * az);
 
-            /* Reject corrupted I2C frames: all-zero axes or a magnitude far
-             * outside the physical range of a +/-2 g accelerometer. */
+            /* Reject corrupted I2C frames.
+             * - all-zero axes / near-zero magnitude: SDA stuck low;
+             * - any axis == -32768 (0x8000): bus read out of sync;
+             * - two axes simultaneously exactly -1 (0xFFFF): shifted-frame
+             *   signature seen while the bus latches up during a shake.
+             * Real motion never makes two axes read exactly -1 together. */
             if ((magnitude < 2000) ||
-                (ax == -32768) || (ay == -32768) || (az == -32768))
+                (ax == -32768) || (ay == -32768) || (az == -32768) ||
+                ((ax == -1) && (ay == -1)) ||
+                ((ax == -1) && (az == -1)) ||
+                ((ay == -1) && (az == -1)))
             {
                 ok = 0;
             }
